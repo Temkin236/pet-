@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2a1d14">
+  <title>Burrow: keep a shared pet alive</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Your pet in a forest clearing"></canvas>
+  <div id="fade"></div>
+
+  <header id="top" hidden>
+    <div class="who">
+      <h1 id="pet-name"></h1>
+      <p id="pet-line"></p>
+      <div class="xp" role="img" id="xp"><i></i></div>
+    </div>
+    <nav>
+      <button data-panel="team">Team</button>
+      <button data-panel="board">Burrows</button>
+      <button data-panel="admin" id="admin-tab" hidden>Warden</button>
+      <button id="sound" aria-pressed="true">Sound on</button>
+      <button id="logout">Sign out</button>
+    </nav>
+  </header>
+
+  <p id="event" role="status" hidden></p>
+
+  <main>
+    <section id="welcome" class="hero" hidden>
+      <h1>Burrow</h1>
+      <p>One small animal. One team. Everybody takes a turn, or it doesn't make it.</p>
+      <a class="primary" href="/api/auth/login">Sign in to play</a>
+      <p id="login-error" class="error" hidden>That sign-in didn't finish. Please try again.</p>
+    </section>
+
+    <section id="join" class="hero" hidden>
+      <h1>Who's on your team?</h1>
+      <p>Up to six people share one pet. Start a team and send the invite code, or join with one.</p>
+      <form id="create-form">
+        <label>Name a new team <input name="name" maxlength="28" required autocomplete="off"></label>
+        <button class="primary">Start team</button>
+      </form>
+      <form id="join-form">
+        <label>Or enter an invite code <input name="invite" maxlength="8" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <button>Join team</button>
+      </form>
+    </section>
+
+    <section id="claim" class="hero" hidden>
+      <h1 id="claim-title">Claim your pet</h1>
+      <p id="claim-text"></p>
+      <div class="species" role="radiogroup" aria-label="Animal">
+        <button role="radio" data-species="fox">Fox</button>
+        <button role="radio" data-species="panda">Red panda</button>
+        <button role="radio" data-species="bunny">Rabbit</button>
+      </div>
+      <form id="claim-form">
+        <label>Name <input name="name" maxlength="18" required autocomplete="off"></label>
+        <button class="primary">Claim for the team</button>
+      </form>
+    </section>
+  </main>
+
+  <section id="play" hidden>
+    <div id="turn"><ol id="roster"></ol><p id="turn-line" role="status"></p></div>
+    <div id="dock"></div>
+  </section>
+
+  <section id="game" hidden>
+    <p id="game-hint"></p>
+    <p id="game-tally" aria-live="polite"></p>
+    <div id="game-time"><i></i></div>
+  </section>
+
+  <aside id="panel" hidden aria-labelledby="panel-title">
+    <header><h2 id="panel-title"></h2><button id="panel-close">Close</button></header>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="toast" role="status"></div>
+</body>
+</html>
