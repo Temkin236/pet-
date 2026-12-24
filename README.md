@@ -40,4 +40,6 @@ npm test       # uses Redis database 9
 
 `deploy/gateway` is a small Vercel project. It serves the page, and passes `/api` and `/oidc` to the server, which runs beside Redis in a persistent Vercel Sandbox. The sandbox stops after 45 minutes and wakes on the next request, so that request is slower. To release, put a commit id in `rev.json` and deploy that folder.
 
+**Sign in with GitHub** appears once `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set. Register an OAuth app whose callback is `<APP_ORIGIN>/api/auth/github/callback`. It uses the code flow with PKCE, asks for no scopes, and does not keep GitHub's token. The built-in OpenID Connect login stays available.
+
 Linking a GitHub username does not prove that the player owns it, but each username can be linked only once. A player who puts their code in that account's bio gets it marked as verified, and takes it back from anyone who linked it first.

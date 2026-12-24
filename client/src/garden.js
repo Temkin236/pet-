@@ -45,8 +45,10 @@ export class StreakGarden {
     const key = members.map((m) => `${m.id}${m.levels ?? ''}${m.streak ?? '-'}${m.today ?? ''}`).join();
     if (key === this.key) return;
     const planted = members.some((m) => m.levels);
-    // Grow from the soil the first time, then only adjust.
-    if (planted && !this.days.length) this.grown = 0;
+    // Grow from the soil for a new garden, then only adjust.
+    const owner = members[0]?.id;
+    if (planted && (!this.days.length || owner !== this.owner)) this.grown = 0;
+    this.owner = owner;
     this.key = key;
     this.days = !planted ? [] : Array.from({ length: DAYS }, (_, i) => {
       const linked = members.filter((m) => m.levels);

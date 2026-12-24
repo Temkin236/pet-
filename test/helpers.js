@@ -16,7 +16,14 @@ export async function startWorld() {
   // Stands in for github.com: streaks maps a login to its days in a row, ending today.
   const streaks = new Map();
   const bios = new Map();
-  const github = createHttp((req, res) => {
+  const accounts = new Map(); // code or token -> who is signing in
+  const github = createHttp(async (req, res) => {
+    if (req.url === '/login/oauth/access_token') {
+      const form = new URLSearchParams(Buffer.concat(await req.toArray()).toString());
+      const ok = accounts.has(form.get('code')) && form.get('client_secret') === 'gh-secret' && form.get('code_verifier');
+      return res.end(JSON.stringify(ok ? { access_token: form.get('code') } : { error: 'bad_verification_code' }));
+    }
+    if (req.url === '/user') return res.end(JSON.stringify(accounts.get(req.headers.authorization?.slice(7)) ?? {}));
     const [, , login, page] = req.url.split('/');
     if (!streaks.has(login)) return res.writeHead(404).end();
     if (!page) return res.end(JSON.stringify({ login, bio: bios.get(login) ?? null }));
@@ -29,7 +36,7 @@ export async function startWorld() {
   await new Promise((resolve) => { github.listen(0, resolve); });
   const config = loadConfig({
     NODE_ENV: 'test', PORT: String(port), APP_ORIGIN: `http://localhost:${port}`, ADMIN_PASSWORD: 'warden-password',
-    GITHUB_URL: `http://localhost:${github.address().port}`, GITHUB_API_URL: `http://localhost:${github.address().port}`,
+    GITHUB_URL: `http://localhost:${github.address().port}`, GITHUB_CLIENT_ID: 'gh-id', GITHUB_CLIENT_SECRET: 'gh-secret', GITHUB_API_URL: `http://localhost:${github.address().port}`,
     REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:6379/9', LEADERBOARD_TTL: '2',
   });
   const redis = new Redis(config.redisUrl);
@@ -38,7 +45,7 @@ export async function startWorld() {
   const { app, store } = await createApp(config);
   const server = await new Promise((resolve) => { const s = app.listen(port, () => resolve(s)); });
   return {
-    config, store, streaks, bios,
+    config, store, streaks, bios, accounts,
     person: () => new Person(config.origin),
     async stop() {
       server.closeAllConnections();

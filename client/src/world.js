@@ -404,6 +404,38 @@ export class World {
     this.motes.frustumCulled = false;
     this.scene.add(this.motes);
 
+    // Blossom petals, always falling somewhere
+    const blossom = new THREE.SphereGeometry(0.05, 8, 6).scale(1, 0.12, 0.62);
+    this.petals = new THREE.InstancedMesh(blossom, new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }), 70);
+    this.petals.frustumCulled = false;
+    this.drift = Array.from({ length: 70 }, (_, i) => {
+      this.petals.setColorAt(i, new THREE.Color([0xffc4dc, 0xffffff, 0xd9bfff][i % 3]));
+      return { x: rand(5, -5), y: rand(4.5), z: rand(2.5, -5), spin: rand(3, 1), phase: rand(6.3), fall: rand(0.42, 0.2) };
+    });
+    this.scene.add(this.petals);
+
+    // Butterflies
+    const wing = new THREE.Shape();
+    wing.moveTo(0, 0);
+    wing.bezierCurveTo(0.05, 0.17, 0.2, 0.19, 0.18, 0.06);
+    wing.bezierCurveTo(0.17, 0, 0.1, 0, 0.09, -0.01);
+    wing.bezierCurveTo(0.17, -0.04, 0.13, -0.15, 0.06, -0.12);
+    wing.bezierCurveTo(0.02, -0.1, 0, -0.04, 0, 0);
+    const wings = new THREE.ShapeGeometry(wing, 10).rotateX(-Math.PI / 2);
+    this.butterflies = [0xff9fc4, 0x9d73ee, 0xffd166, 0x8fb8ff].map((color, i) => {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.6, side: THREE.DoubleSide });
+      const pair = [1, -1].map((side) => {
+        const m = new THREE.Mesh(wings, mat);
+        m.scale.x = side;
+        group.add(m);
+        return m;
+      });
+      group.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.13, 4, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a3470 })));
+      this.scene.add(group);
+      return { group, pair, phase: i * 1.9, reach: 1.7 + i * 0.35 };
+    });
+
     // Slanted light through the trees
     this.shafts = new THREE.Group();
     const shaftMat = new THREE.ShaderMaterial({
@@ -514,6 +546,30 @@ export class World {
       m.setY(i, m.getY(i) + Math.cos(this.time * 0.5 + i * 1.7) * dt * 0.1);
     }
     m.needsUpdate = true;
+
+    const o = this.dummy ??= new THREE.Object3D();
+    this.drift.forEach((d, i) => {
+      d.y -= d.fall * dt;
+      d.x += (0.12 + furUniforms.uWind.value * 0.35) * dt;
+      if (d.y < 0) d.y = 4.5;
+      if (d.x > 5) d.x = -5;
+      o.position.set(d.x + Math.sin(this.time * 0.9 + d.phase) * 0.25, d.y, d.z);
+      o.rotation.set(this.time * d.spin + d.phase, d.phase, Math.sin(this.time * d.spin) * 0.8);
+      o.updateMatrix();
+      this.petals.setMatrixAt(i, o.matrix);
+    });
+    this.petals.instanceMatrix.needsUpdate = true;
+
+    // Butterflies stay in for bad weather, and out of the way of the games.
+    const fly = this.home.visible && ['clear', 'craving'].includes(this.weather);
+    for (const { group, pair, phase, reach } of this.butterflies) {
+      group.visible = fly;
+      const at = (t) => [Math.sin(t * 0.43 + phase) * reach, 1.35 + Math.sin(t * 0.9 + phase * 3) * 0.45, Math.cos(t * 0.31 + phase * 2) * 0.7 - 0.9];
+      group.position.set(...at(this.time));
+      group.lookAt(...at(this.time - 0.1));
+      const flap = Math.sin(this.time * 17 + phase) * 0.95 + 0.25;
+      pair.forEach((m, i) => { m.rotation.z = i ? -flap : flap; });
+    }
 
     this.sparks = this.sparks.filter((s) => {
       s.life -= dt * 1.1;

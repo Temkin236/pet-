@@ -90,6 +90,12 @@ input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.7rem 1.15rem
 .hero > p { margin: 0.7rem 0 1.3rem; font-size: 1.08rem; text-wrap: pretty; }
 #welcome > p { font-size: 1.22rem; font-weight: 700; line-height: 1.4; max-width: 23rem; }
 #welcome .primary { font-size: 1.2rem; padding: 1rem 2.4rem; }
+#welcome::before { content: ''; position: absolute; inset: -18% -30%; z-index: -1; background: radial-gradient(closest-side, rgb(255 250 255 / 0.88) 35%, rgb(255 250 255 / 0)); }
+.ways { display: grid; gap: 0.9rem; justify-items: start; }
+#welcome .github { display: inline-flex; align-items: center; gap: 0.75rem; background: linear-gradient(#3f2d74, #291b52); box-shadow: 0 14px 34px rgb(59 42 107 / 0.42); }
+#welcome .github:hover { background: linear-gradient(#4a3687, #33236a); transform: translateY(-2px); }
+.github svg { width: 1.7rem; height: 1.7rem; fill: #fff; }
+.plain { color: var(--ink); font-weight: 800; padding: 0.35rem 0.2rem; }
 .hero form { display: grid; gap: 0.75rem; margin-bottom: 1.4rem; }
 .hero form:last-child { margin: 0; }
 .hero form button { justify-self: start; }
@@ -209,6 +215,7 @@ a.button:hover { background: var(--lilac-2); }
   .hero.card { left: 0.8rem; bottom: 0.8rem; width: calc(100vw - 1.6rem); padding: 1.2rem 1.3rem; }
   .hero h1 { font-size: 1.6rem; }
   #welcome { text-align: center; }
+  .ways { justify-items: center; }
   #welcome h1 { font-size: 3.6rem; }
   #welcome > p { font-size: 1.05rem; }
   .hero form { margin-bottom: 1rem; }
