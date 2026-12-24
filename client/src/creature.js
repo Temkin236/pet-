@@ -326,7 +326,7 @@ export class Creature {
     this.blinkAt -= dt;
     if (this.blinkAt < -0.14) this.blinkAt = 1.6 + Math.random() * 3.5;
     const blink = this.blinkAt < 0 ? 1 : 0;
-    const droop = this.asleep ? 1 : mood === 'sleepy' || mood === 'sick' ? 0.55 : mood === 'sad' ? 0.35 : 0.08;
+    const droop = this.asleep ? 1 : mood === 'sleepy' || mood === 'sick' ? 0.55 : mood === 'sad' ? 0.35 : 0.17;
     this.lid = ease(this.lid, Math.max(blink, droop), blink ? 40 : 12);
     for (const { ball, lid, glint } of this.eyes) {
       lid.rotation.x = -1.15 + this.lid * 2.2;
