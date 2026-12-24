@@ -32,7 +32,9 @@ if [ "$(cat running 2>/dev/null)" != "$REV" ] || ! curl -sf -m 5 -H "x-proxy-key
     (cd app && git checkout -q "$REV" && npm ci --omit=dev --no-audit --no-fund >&2)
     echo "$REV" >installed
   fi
-  [ -f app.pid ] && kill "$(cat app.pid)" 2>/dev/null && sleep 1 || true
+  OLD=$(cat app.pid 2>/dev/null || echo none)
+  # After a restart the old number may belong to another program, so check before stopping it.
+  if grep -qa server/index.js "/proc/$OLD/cmdline" 2>/dev/null; then kill "$OLD"; sleep 1; fi
   cd app
   setsid node --env-file=../secrets.env server/index.js >../app.log 2>&1 9>&- </dev/null &
   echo $! >../app.pid
