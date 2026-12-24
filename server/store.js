@@ -59,8 +59,25 @@ export function createStore(url) {
       await redis.set(`github:${login}`, uid, 'NX');
       return redis.get(`github:${login}`);
     },
-    /** Hand an account to whoever proved it is theirs. Returns the player who had it before. */
-    seizeGithub: (login, uid) => redis.set(`github:${login}`, uid, 'GET'),
+    async linkGithub(uid, login, verified) {
+      let old;
+      await this.updateUser(uid, (u) => {
+        old = u.github;
+        u.github = login;
+        if (verified) u.verified = login;
+      });
+      if (old && old !== login) await redis.del(`github:${old}`);
+    },
+    /** Hand an account to whoever proved it is theirs. Returns the player who had linked it before, if any. */
+    async proveGithub(uid, login) {
+      const before = await redis.set(`github:${login}`, uid, 'GET');
+      let other = null;
+      if (before && before !== uid) {
+        other = await this.updateUser(before, (u) => { if (u.github === login) u.github = u.verified = null; });
+      }
+      await this.linkGithub(uid, login, true);
+      return other;
+    },
 
     // teams
     getTeam: (tid) => json(`team:${tid}`),

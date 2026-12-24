@@ -100,6 +100,73 @@ export function createAuth(config, store) {
     res.redirect(url.href);
   });
 
+  async function signIn(res, uid, profile, admin) {
+    const known = await store.updateUser(uid, (u) => {
+      Object.assign(u, profile);
+      if (admin) u.role = 'admin';
+    });
+    if (!known) await store.saveUser({ id: uid, ...profile, role: admin ? 'admin' : 'user', teamId: null });
+    await setSession(res, { uid, ...(await store.createSession(uid, config.refreshTtl)) });
+  }
+
+  // GitHub speaks OAuth 2 but not OpenID Connect, so who signed in comes from its API instead of an ID token.
+  const githubCallback = `${authPath}/github/callback`;
+  router.get('/methods', (_req, res) => res.json({ github: Boolean(config.githubLogin) }));
+
+  const toGithub = async (res, link) => {
+    if (!config.githubLogin) throw new HttpError(404, 'not-found');
+    const verifier = oidc.randomPKCECodeVerifier();
+    const state = oidc.randomState();
+    res.cookie(names.login, await sign({ verifier, state, link }, 'github-login', 600), {
+      httpOnly: true, secure, sameSite: 'lax', path: authPath, maxAge: 600_000,
+    });
+    const url = new URL('/login/oauth/authorize', config.githubUrl);
+    // No scope: the public profile is all this needs.
+    url.search = new URLSearchParams({
+      client_id: config.githubLogin.id, redirect_uri: config.origin + githubCallback, state,
+      code_challenge: await oidc.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
+    });
+    res.redirect(url.href);
+  };
+  router.get('/github', (_req, res) => toGithub(res));
+  // For someone already signed in another way: attach the GitHub account to them.
+  router.get('/github/connect', requireUser, (req, res) => toGithub(res, req.user.id));
+
+  router.get('/github/callback', async (req, res) => {
+    let who;
+    let saved;
+    try {
+      saved = await verify(req.cookies[names.login] ?? '', 'github-login');
+      if (!config.githubLogin || !req.query.code || req.query.state !== saved.state) throw new Error('bad state');
+      const ask = async (url, init) => {
+        const answer = await fetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'streakling', ...init.headers }, signal: AbortSignal.timeout(8000) });
+        if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+        return answer.json();
+      };
+      const { access_token: token, error } = await ask(new URL('/login/oauth/access_token', config.githubUrl), {
+        method: 'POST',
+        body: new URLSearchParams({
+          client_id: config.githubLogin.id, client_secret: config.githubLogin.secret, code: String(req.query.code),
+          redirect_uri: config.origin + githubCallback, code_verifier: saved.verifier,
+        }),
+      });
+      if (!token) throw new Error(error ?? 'no token');
+      // Used once and never stored.
+      who = await ask(new URL('/user', config.githubApiUrl), { headers: { authorization: `Bearer ${token}` } });
+      if (!Number.isInteger(who.id) || typeof who.login !== 'string') throw new Error('no user');
+    } catch (e) {
+      console.warn('GitHub login failed:', e.message);
+      res.clearCookie(names.login, { path: authPath, secure });
+      return res.redirect('/?login=failed');
+    }
+    res.clearCookie(names.login, { path: authPath, secure });
+    // The number, not the username: GitHub usernames can change hands.
+    const uid = saved.link ?? sha256(`github|${who.id}`).slice(0, 22);
+    if (!saved.link) await signIn(res, uid, { name: who.login.slice(0, 40), email: null }, false);
+    await store.proveGithub(uid, who.login.toLowerCase());
+    res.redirect('/');
+  });
+
   router.get('/callback', async (req, res) => {
     let claims;
     try {
@@ -123,13 +190,7 @@ export function createAuth(config, store) {
       ? claims.sub === config.adminUser
       : claims.email_verified === true && config.adminEmails.has(String(claims.email).toLowerCase());
     const profile = { name: String(claims.name ?? claims.email ?? 'Caretaker').slice(0, 40), email: claims.email ?? null };
-    const known = await store.updateUser(uid, (u) => {
-      Object.assign(u, profile);
-      if (listed) u.role = 'admin';
-    });
-    if (!known) await store.saveUser({ id: uid, ...profile, role: listed ? 'admin' : 'user', teamId: null });
-
-    await setSession(res, { uid, ...(await store.createSession(uid, config.refreshTtl)) });
+    await signIn(res, uid, profile, listed);
     res.redirect('/');
   });
 

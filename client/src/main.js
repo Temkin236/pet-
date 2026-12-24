@@ -104,7 +104,7 @@ world.tickers.add((dt, time) => {
   world.covered = innerWidth >= 1000 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
   if (!creature) return;
   world.home.visible = !state.playing; // clear the floor for the games
-  garden.root.visible = view === 'play' && !state.playing;
+  garden.root.visible = ['play', 'welcome'].includes(view) && !state.playing;
   if (!state.playing) {
     const k = 1 - Math.exp(-dt * 5);
     const { root, rig } = creature;
@@ -137,7 +137,7 @@ world.tickers.add(() => {
   if (state.playing) $('#day-tip').hidden = true;
   if (!pointed) return;
   pointed = false;
-  const day = garden.dayAt(world.pointer);
+  const day = view === 'play' ? garden.dayAt(world.pointer) : null;
   const tip = $('#day-tip');
   tip.hidden = !day;
   if (!day) return;
@@ -209,14 +209,23 @@ function turnLine(team, turn) {
   return `${name(current)}'s turn. You can step in in ${wait}.`;
 }
 
+// The front page grows an example garden: made-up activity, busier towards today.
+const EXAMPLE = (() => {
+  const levels = Array.from({ length: 112 }, (_, i) => Math.max(0, Math.min(4, Math.round(2.2 * Math.sin(i * 1.7) * Math.cos(i * 0.6) + 0.6 + i / 45)))).join('');
+  const counts = Array(112).fill(0);
+  return [{ streak: 30, today: true }, { streak: 9, today: true }, { streak: 4, today: false }].map((m, i) => ({ id: `example-${i}`, levels, counts, ...m }));
+})();
+
 function render() {
   if (state.hatching) return;
   const team = live();
   if (!state.me) {
     setView('welcome');
     showCreature('welcome', 'fox');
-    creature.setStage('young');
+    creature.setStage('grown');
+    creature.setCrown('flowers');
     creature.mood = 'happy';
+    garden.show(EXAMPLE, now());
     return;
   }
   $('#admin-tab').hidden = state.me.role !== 'admin';
@@ -261,6 +270,7 @@ function render() {
   const mood = moodOf(pet);
   showCreature(pet.id, pet.species);
   creature.setStage(stageOf(pet.teamStreak));
+  creature.setCrown(pet.teamStreak >= 30 ? 'gold' : pet.teamStreak >= 7 ? 'flowers' : null);
   creature.mood = mood;
   if (!state.playing) creature.asleep = false;
   creature.fur.uMud.value = Math.max(0, (62 - pet.needs.clean) / 80);
@@ -309,7 +319,7 @@ function drawStreaks({ members, pet }) {
   $('#team-streak').textContent = `Team streak: ${days(pet.teamStreak)}`;
   $('#growth-text').textContent = unlinked.length ? `Waiting for ${unlinked.map((m) => m.name).join(', ')} to link GitHub`
     : broken.length ? `${broken.map((m) => m.name).join(', ')} broke the chain. ${pet.name} is lonely.`
-      : next ? `${days(next[1] - pet.teamStreak)} more until it’s ${next[0] === 'young' ? 'bigger' : 'fully grown'}` : 'Fully grown. Don’t break the chain!';
+      : next ? `${days(next[1] - pet.teamStreak)} more until it’s ${next[0] === 'young' ? 'bigger' : 'fully grown'}` : pet.teamStreak < 30 ? `Fully grown. ${days(30 - pet.teamStreak)} more for a golden crown` : 'Crowned in gold. Don’t break the chain!';
   // The three milestones sit evenly on the track, so each stretch fills on its own scale.
   const at = pet.teamStreak;
   $('#growth-bar i').style.transform = `scaleX(${at >= 7 ? 1 : at >= 3 ? 0.5 + (at - 3) / 8 : at / 6})`;
@@ -559,5 +569,13 @@ if (new URLSearchParams(location.search).get('login') === 'failed') {
   $('#login-error').hidden = false;
   history.replaceState(null, '', '/');
 }
+// Asking early also wakes a sleeping server while the visitor is still reading.
+api('GET', '/auth/methods').then(({ github }) => {
+  state.githubLogin = github;
+  $('#github-login').hidden = !github;
+  if (!github) return;
+  $('#own-login').textContent = 'Use a username instead';
+  $('#own-login').className = 'plain';
+}).catch(() => {});
 if (hasSession()) load().catch((e) => (e.status === 401 ? signedOut() : fail(e)));
 else render();

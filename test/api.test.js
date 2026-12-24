@@ -179,6 +179,50 @@ describe('a shared pet', () => {
   });
 });
 
+describe('GitHub sign-in', () => {
+  const via = async (p, start, code, account, state) => {
+    if (account) world.accounts.set(code, account);
+    const out = new URL((await p.raw(`/api/auth/${start}`)).headers.get('location'));
+    expect(out.pathname).toBe('/login/oauth/authorize');
+    return p.raw(`/api/auth/github/callback?code=${code}&state=${state ?? out.searchParams.get('state')}`);
+  };
+
+  it('signs in with a verified account, and takes it back from whoever linked it', async () => {
+    world.streaks.set('octo-gh', 8);
+    const squatter = await signedIn('gh-squat');
+    await squatter.call('POST', '/github', { login: 'octo-gh' });
+    const p = world.person();
+    expect((await via(p, 'github', 'c1', { id: 77, login: 'Octo-GH' })).headers.get('location')).toBe('/');
+    const me = (await p.call('GET', '/me')).body;
+    expect(me).toMatchObject({ name: 'Octo-GH', role: 'user', github: 'octo-gh' });
+    await p.call('POST', '/team', { name: 'Hub' });
+    const { team } = (await p.call('POST', '/pet', { name: 'Kit', species: 'fox' })).body;
+    expect(team.members[0]).toMatchObject({ verified: true, streak: 8 });
+    expect((await squatter.call('GET', '/me')).body.github).toBe(null);
+    // Renamed on GitHub: still the same player.
+    world.streaks.set('octo-new', 8);
+    const later = world.person();
+    await via(later, 'github', 'c2', { id: 77, login: 'octo-new' });
+    expect((await later.call('GET', '/me')).body).toMatchObject({ id: me.id, github: 'octo-new' });
+  });
+
+  it('connects GitHub to a player who signed in another way', async () => {
+    const p = await signedIn('gh-connect');
+    const { id } = (await p.call('GET', '/me')).body;
+    await via(p, 'github/connect', 'c3', { id: 78, login: 'octo-link' });
+    expect((await p.call('GET', '/me')).body).toMatchObject({ id, name: 'gh-connect', github: 'octo-link' });
+    expect((await world.person().raw('/api/auth/github/connect')).status).toBe(401);
+  });
+
+  it('refuses a wrong state and a code GitHub does not know', async () => {
+    for (const [code, account, state] of [['c4', { id: 79, login: 'x' }, 'wrong'], ['unknown']]) {
+      const p = world.person();
+      expect((await via(p, 'github', code, account, state)).headers.get('location')).toBe('/?login=failed');
+      expect(p.jar.has('streakling_access')).toBe(false);
+    }
+  });
+});
+
 describe('GitHub streaks', () => {
   it('grows the pet from the shortest streak on the team', async () => {
     world.streaks.set('octo-a', 9).set('octo-b', 4);

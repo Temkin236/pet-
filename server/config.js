@@ -22,6 +22,8 @@ const schema = z.object({
   ADMIN_PASSWORD: z.string().min(12).optional(),
   GITHUB_URL: z.url().default('https://github.com'),
   GITHUB_API_URL: z.url().default('https://api.github.com'),
+  GITHUB_CLIENT_ID: z.string().optional(),
+  GITHUB_CLIENT_SECRET: z.string().optional(),
   PROXY_KEY: z.string().min(32).optional(),
   REV: z.string().optional(),
   TRUST_PROXY: z.coerce.number().default(0),
@@ -57,6 +59,8 @@ export function loadConfig(env = process.env) {
     trustProxy: e.TRUST_PROXY,
     githubUrl: e.GITHUB_URL,
     githubApiUrl: e.GITHUB_API_URL,
+    // "Sign in with GitHub" appears once both are set.
+    githubLogin: e.GITHUB_CLIENT_ID && e.GITHUB_CLIENT_SECRET ? { id: e.GITHUB_CLIENT_ID, secret: e.GITHUB_CLIENT_SECRET } : null,
     proofKey: derive('github-proof'),
     proxyKey: e.PROXY_KEY,
     rev: e.REV,

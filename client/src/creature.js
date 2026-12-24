@@ -46,6 +46,56 @@ function eyeTexture([light, dark]) {
   return tex;
 }
 
+function flowerCrown() {
+  const crown = new THREE.Group();
+  const petal = new THREE.SphereGeometry(0.062, 14, 10).scale(1, 0.42, 0.72).translate(0.062, 0, 0);
+  const petals = new THREE.InstancedMesh(petal, new THREE.MeshPhysicalMaterial({ roughness: 0.55, sheen: 0.5 }), 13 * 6);
+  const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffcf4d, roughness: 0.5 }), 13);
+  const colors = [0xffffff, 0xb98cf7, 0xff9fc4, 0xffe08a].map((c) => new THREE.Color(c));
+  const stem = new THREE.Object3D();
+  const leaf = new THREE.Object3D();
+  stem.add(leaf);
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    stem.position.set(Math.cos(a) * 0.5, Math.sin(i * 2.4) * 0.018, Math.sin(a) * 0.44);
+    // Each blossom faces outwards and a little up.
+    stem.rotation.set(0, -a, -0.95, 'YXZ');
+    stem.scale.setScalar(0.95 + (i % 3) * 0.16);
+    for (let k = 0; k < 6; k++) {
+      leaf.rotation.y = (k / 6) * Math.PI * 2;
+      stem.updateMatrixWorld(true);
+      petals.setMatrixAt(i * 6 + k, leaf.matrixWorld);
+      petals.setColorAt(i * 6 + k, colors[i % 4]);
+    }
+    hearts.setMatrixAt(i, stem.matrixWorld);
+  }
+  crown.add(petals, hearts);
+  crown.traverse((m) => { m.castShadow = true; });
+  return crown;
+}
+
+function goldCrown() {
+  const crown = new THREE.Group();
+  const gold = new THREE.MeshPhysicalMaterial({ color: 0xffc235, metalness: 0.75, roughness: 0.22, clearcoat: 0.6, envMapIntensity: 5, side: THREE.DoubleSide });
+  const band = new THREE.CylinderGeometry(0.33, 0.29, 0.26, 80, 6, true);
+  const p = band.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const up = (p.getY(i) + 0.13) / 0.26;
+    const a = Math.atan2(p.getZ(i), p.getX(i));
+    p.setY(i, p.getY(i) + up * 0.13 * Math.abs(Math.cos(a * 2.5)) ** 1.5 - up * 0.06);
+  }
+  band.computeVertexNormals();
+  crown.add(new THREE.Mesh(band, gold), new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.025, 12, 60).rotateX(Math.PI / 2).translate(0, -0.12, 0), gold));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.038, 18, 14), new THREE.MeshPhysicalMaterial({ color: i % 2 ? 0xff6fa5 : 0x8a5be0, roughness: 0.08, clearcoat: 1 }));
+    gem.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+    crown.add(gem);
+  }
+  crown.traverse((m) => { m.castShadow = true; });
+  return crown;
+}
+
 export class Creature {
   constructor(species) {
     this.species = species;
@@ -267,6 +317,22 @@ export class Creature {
   setStage(stage) {
     this.size = { baby: 0.74, young: 0.88, grown: 1 }[stage] ?? 1;
     this.headSize = { baby: 1.14, young: 1.05, grown: 1 }[stage] ?? 1;
+  }
+
+  /** A reward to wear: 'flowers' for a grown pet, 'gold' for a long team streak, or null. */
+  setCrown(kind) {
+    if (kind === (this.crownKind ?? null)) return;
+    this.crownKind = kind;
+    if (this.crown) {
+      this.crown.removeFromParent();
+      this.crown.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
+      this.crown = null;
+    }
+    if (!kind) return;
+    this.crown = kind === 'gold' ? goldCrown() : flowerCrown();
+    this.crown.position.set(0, kind === 'gold' ? 0.5 : 0.36, 0.05);
+    this.crown.rotation.x = -0.08;
+    this.head.add(this.crown);
   }
 
   jump(power = 1) {

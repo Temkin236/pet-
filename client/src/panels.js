@@ -96,7 +96,11 @@ async function github(ctx) {
   const linkIt = save('/github', 'GitHub linked.');
   form.addEventListener('submit', (e) => { e.preventDefault(); linkIt(); });
   form.append(el('button', { textContent: me.github ? 'Change account' : 'Link my streak' }));
-  const proof = me.verified ? [] : [
+  const proof = me.verified ? [] : state.githubLogin ? [
+    el('h3', { textContent: 'Prove it’s yours' }),
+    el('p', { className: 'note', textContent: 'Sign in on GitHub once and your account is linked and verified.' }),
+    el('div', { className: 'actions' }, el('a', { className: 'button', href: '/api/auth/github/connect', textContent: 'Connect with GitHub' })),
+  ] : [
     el('h3', { textContent: 'Prove it’s yours' }),
     el('p', { className: 'note', textContent: 'Put this code anywhere in your GitHub bio, save, then check. You can remove it straight after.' }),
     el('p', { className: 'proof', textContent: state.proof }),

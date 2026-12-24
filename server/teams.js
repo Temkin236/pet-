@@ -118,15 +118,6 @@ export function createTeams(config, store, cache, auth) {
   }
   const quiet = (e) => console.warn('streaks:', e.message);
 
-  async function link(uid, login, verified) {
-    let old;
-    await store.updateUser(uid, (u) => {
-      old = u.github;
-      u.github = login;
-      if (verified) u.verified = login;
-    });
-    if (old && old !== login) await store.redis.del(`github:${old}`);
-  }
   /** Something only this player can know to write, so no one can prove an account with someone else's code. */
   const proofCode = (uid) => `streakling-${createHmac('sha256', config.proofKey).update(uid).digest('hex').slice(0, 10)}`;
 
@@ -137,12 +128,8 @@ export function createTeams(config, store, cache, auth) {
     const bio = await github.bio(login).catch(() => { throw new HttpError(502, 'github-down'); });
     if (bio === null) throw new HttpError(404, 'no-github-user');
     if (!bio.includes(proofCode(req.user.id))) throw new HttpError(409, 'no-proof');
-    const before = await store.seizeGithub(login, req.user.id);
-    if (before && before !== req.user.id) {
-      const other = await store.updateUser(before, (u) => { if (u.github === login) u.github = u.verified = null; });
-      if (other?.teamId) syncStreaks(other.teamId, true).catch(quiet);
-    }
-    await link(req.user.id, login, true);
+    const other = await store.proveGithub(req.user.id, login);
+    if (other?.teamId) syncStreaks(other.teamId, true).catch(quiet);
     send(res, req.user.teamId ? await syncStreaks(req.user.teamId, true) : null, { github: login });
   });
 
@@ -152,7 +139,7 @@ export function createTeams(config, store, cache, auth) {
     // One GitHub account can feed only one player's pet.
     const owner = await store.claimGithub(login, req.user.id);
     if (owner !== req.user.id) throw new HttpError(409, 'github-taken');
-    await link(req.user.id, login, false);
+    await store.linkGithub(req.user.id, login, false);
     send(res, req.user.teamId ? await syncStreaks(req.user.teamId, true) : null, { github: login });
   });
 

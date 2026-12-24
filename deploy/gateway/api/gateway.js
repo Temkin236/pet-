@@ -1,5 +1,6 @@
 // Vercel serves the static page. This function passes /api and /oidc on to the app, which
 // runs next to its Redis in a persistent Vercel Sandbox, and wakes the sandbox when it sleeps.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Sandbox } from '@vercel/sandbox';
 
@@ -8,6 +9,9 @@ const NAME = 'streakling';
 const PORT = 3000;
 const origin = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
 const key = process.env.PROXY_KEY;
+const settings = Object.fromEntries(['ADMIN_PASSWORD', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET'].map((name) => [name, process.env[name]?.trim() ?? '']));
+// The app restarts when either its code or its settings change.
+const build = `${rev} ${createHash('sha256').update(JSON.stringify(settings)).digest('hex').slice(0, 12)}`;
 
 // Safe to run at any time: it installs, updates and starts only what is missing.
 const BOOT = `
@@ -26,7 +30,7 @@ fi
 if [ ! -f secrets.env ]; then
   (umask 077; printf 'ACCESS_SECRET=%s\\nCSRF_SECRET=%s\\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" >secrets.env)
 fi
-if [ "$(cat running 2>/dev/null)" != "$REV" ] || ! curl -sf -m 5 -H "x-proxy-key: $PROXY_KEY" http://127.0.0.1:$PORT/healthz >/dev/null; then
+if [ "$(cat running 2>/dev/null)" != "$BUILD" ] || ! curl -sf -m 5 -H "x-proxy-key: $PROXY_KEY" http://127.0.0.1:$PORT/healthz >/dev/null; then
   if [ "$(cat installed 2>/dev/null)" != "$REV" ]; then
     rm -rf app && git clone -q https://github.com/Temkin236/pet- app >&2
     (cd app && git checkout -q "$REV" && npm ci --omit=dev --no-audit --no-fund >&2)
@@ -40,7 +44,7 @@ if [ "$(cat running 2>/dev/null)" != "$REV" ] || ! curl -sf -m 5 -H "x-proxy-key
   echo $! >../app.pid
   cd ..
   for i in $(seq 40); do
-    curl -sf -m 2 -H "x-proxy-key: $PROXY_KEY" http://127.0.0.1:$PORT/healthz >/dev/null && { echo "$REV" >running; exit 0; }
+    curl -sf -m 2 -H "x-proxy-key: $PROXY_KEY" http://127.0.0.1:$PORT/healthz >/dev/null && { echo "$BUILD" >running; exit 0; }
     sleep 0.5
   done
   tail -30 app.log >&2; exit 1
@@ -58,8 +62,8 @@ function wake() {
     const run = await box.runCommand({
       cmd: 'bash', args: ['-c', BOOT],
       env: {
-        REV: rev, PORT: String(PORT), PROXY_KEY: key, NODE_ENV: 'production', APP_ORIGIN: origin,
-        REDIS_URL: 'redis://127.0.0.1:6379', ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+        REV: rev, BUILD: build, PORT: String(PORT), PROXY_KEY: key, NODE_ENV: 'production', APP_ORIGIN: origin,
+        REDIS_URL: 'redis://127.0.0.1:6379', ...settings,
       },
     });
     if (run.exitCode !== 0) throw new Error(`boot failed: ${(await run.stderr()).slice(-3000)}`);
