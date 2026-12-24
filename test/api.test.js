@@ -196,6 +196,40 @@ describe('GitHub streaks', () => {
     expect((await b.call('POST', '/github', { login: '../evil' })).body.error).toBe('invalid');
     expect((await b.call('POST', '/github', { login: 'octo-b' })).body.team.pet.teamStreak).toBe(4);
   });
+
+  it('shares each teammate’s calendar and treats the pet once a day for a commit', async () => {
+    world.streaks.set('octo-c', 5);
+    const p = await signedIn('treat-c');
+    await p.call('POST', '/team', { name: 'Treats' });
+    await p.call('POST', '/pet', { name: 'Kit', species: 'fox' });
+    const { team } = (await p.call('POST', '/github', { login: 'octo-c' })).body;
+    expect(team.members[0]).toMatchObject({ best: 5, total: 5 * 1204, verified: false });
+    expect(team.members[0].levels).toHaveLength(112);
+    expect(team.members[0].levels.endsWith('022222')).toBe(true);
+    expect(team.members[0].counts.at(-1)).toBe(1204);
+    expect(team.pet.xp).toBe(15);
+    expect(team.log[0].kind === 'commit' || team.log[1].kind === 'commit').toBe(true);
+
+    world.streaks.set('octo-c2', 5);
+    const again = (await p.call('POST', '/github', { login: 'octo-c2' })).body.team;
+    expect(again.pet.xp).toBe(15);
+  });
+
+  it('gives an account to whoever proves it is theirs', async () => {
+    world.streaks.set('octo-d', 6);
+    const [squatter, owner] = await Promise.all(['proof-s', 'proof-o'].map(signedIn));
+    await squatter.call('POST', '/team', { name: 'Squat' });
+    await squatter.call('POST', '/github', { login: 'octo-d' });
+    const { code } = (await owner.call('GET', '/github/proof')).body;
+    expect((await owner.call('POST', '/github/verify', { login: 'octo-d' })).body.error).toBe('no-proof');
+    world.bios.set('octo-d', `hello ${code}`);
+    expect((await squatter.call('POST', '/github/verify', { login: 'octo-d' })).body.error).toBe('no-proof');
+    await owner.call('POST', '/team', { name: 'Owner' });
+    const won = await owner.call('POST', '/github/verify', { login: 'octo-d' });
+    expect(won.body.team.members[0]).toMatchObject({ github: 'octo-d', verified: true, streak: 6 });
+    expect((await squatter.call('GET', '/me')).body.github).toBe(null);
+    expect((await squatter.call('POST', '/github', { login: 'octo-d' })).body.error).toBe('github-taken');
+  });
 });
 
 describe('leaderboard cache', () => {

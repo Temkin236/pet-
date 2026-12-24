@@ -1,8 +1,8 @@
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  CARE, EVENTS, MAX_MEMBERS, SPECIES, applyCare, levelOf, makeChallenge, moodOf, newPet, newTurn, passTurn,
+  CARE, EVENTS, MAX_MEMBERS, SPECIES, applyCare, giveTreat, levelOf, makeChallenge, moodOf, newPet, newTurn, passTurn,
   refusal, scoreChallenge, simulate, stageOf, teamStreakOf, turnFor,
 } from '../shared/rules.js';
 import { HttpError, rateLimit } from './security.js';
@@ -93,8 +93,9 @@ export function createTeams(config, store, cache, auth) {
     const team = await store.getTeam(tid);
     if (!team) return null;
     const found = new Map(await Promise.all(team.members.map(async (m) => {
-      const login = (await store.getUser(m.id))?.github;
-      return [m.id, login ? { github: login, ...(await github.streak(login)) } : null];
+      const user = await store.getUser(m.id);
+      const login = user?.github;
+      return [m.id, login ? { github: login, verified: user.verified === login, ...(await github.streak(login)) } : null];
     })));
     return change(tid, (t, now) => {
       t.members = t.members.map((m) => (found.has(m.id) ? { id: m.id, name: m.name, ...found.get(m.id) } : m));
@@ -102,11 +103,48 @@ export function createTeams(config, store, cache, auth) {
       const before = stageOf(t.pet.teamStreak);
       t.pet.teamStreak = teamStreakOf(t.members);
       t.pet.lapsed = t.members.filter((m) => m.github && !m.streak).length;
+      const date = new Date(now).toISOString().slice(0, 10);
+      if (t.treats?.date !== date) t.treats = { date, given: [] };
+      for (const m of t.members) {
+        // By player and by account, so neither switching accounts nor sharing one earns a second treat.
+        if (!m.today || t.treats.given.includes(m.id) || t.treats.given.includes(m.github)) continue;
+        t.treats.given.push(m.id, m.github);
+        giveTreat(t.pet);
+        log(t, { kind: 'commit', who: m.name, count: m.counts.at(-1), pet: t.pet.name, at: now });
+      }
       const after = stageOf(t.pet.teamStreak);
       if (before !== after) log(t, { kind: 'grew', pet: t.pet.name, stage: after, days: t.pet.teamStreak, at: now });
     });
   }
   const quiet = (e) => console.warn('streaks:', e.message);
+
+  async function link(uid, login, verified) {
+    let old;
+    await store.updateUser(uid, (u) => {
+      old = u.github;
+      u.github = login;
+      if (verified) u.verified = login;
+    });
+    if (old && old !== login) await store.redis.del(`github:${old}`);
+  }
+  /** Something only this player can know to write, so no one can prove an account with someone else's code. */
+  const proofCode = (uid) => `streakling-${createHmac('sha256', config.proofKey).update(uid).digest('hex').slice(0, 10)}`;
+
+  router.get('/github/proof', (req, res) => res.json({ code: proofCode(req.user.id) }));
+
+  router.post('/github/verify', rateLimit(store, 'verify', 6, 60), async (req, res) => {
+    const login = parse(body.github, req.body).login.toLowerCase();
+    const bio = await github.bio(login).catch(() => { throw new HttpError(502, 'github-down'); });
+    if (bio === null) throw new HttpError(404, 'no-github-user');
+    if (!bio.includes(proofCode(req.user.id))) throw new HttpError(409, 'no-proof');
+    const before = await store.seizeGithub(login, req.user.id);
+    if (before && before !== req.user.id) {
+      const other = await store.updateUser(before, (u) => { if (u.github === login) u.github = u.verified = null; });
+      if (other?.teamId) syncStreaks(other.teamId, true).catch(quiet);
+    }
+    await link(req.user.id, login, true);
+    send(res, req.user.teamId ? await syncStreaks(req.user.teamId, true) : null, { github: login });
+  });
 
   router.post('/github', rateLimit(store, 'github', 10, 60), async (req, res) => {
     const login = parse(body.github, req.body).login.toLowerCase();
@@ -114,9 +152,7 @@ export function createTeams(config, store, cache, auth) {
     // One GitHub account can feed only one player's pet.
     const owner = await store.claimGithub(login, req.user.id);
     if (owner !== req.user.id) throw new HttpError(409, 'github-taken');
-    let old;
-    await store.updateUser(req.user.id, (u) => { old = u.github; u.github = login; });
-    if (old && old !== login) await store.redis.del(`github:${old}`);
+    await link(req.user.id, login, false);
     send(res, req.user.teamId ? await syncStreaks(req.user.teamId, true) : null, { github: login });
   });
 

@@ -10,7 +10,7 @@ Live: https://streakling-opal.vercel.app
 - **Turns:** the current caretaker has 45 seconds. After that a teammate can step in. Whoever went last can only cover after two minutes, at 60% effect.
 - **Care:** Feed, Wash, Play, Rest and Heal are each a short 3D game. The server creates the game and scores the raw input, so the browser never reports its own score.
 - **Neglect:** needs fall all the time and weather events speed that up. A watched pet that nobody cares for dies in under half an hour. When nobody has the page open it dozes, at 1/40 of the speed.
-- **Streaks:** each player links a GitHub username. The team's streak is its shortest one: 3 days makes the pet bigger, 7 makes it fully grown, and a broken streak shrinks it.
+- **Streaks:** each player links a GitHub username. The team's streak is its shortest one: 3 days makes the pet bigger, 7 makes it fully grown, and a broken streak shrinks it. Each day a player commits, the pet gets a treat. The terraces behind the pet are the team's last 16 weeks on GitHub, and each flame is a teammate: gold once they have committed today.
 
 ## Run it
 
@@ -40,4 +40,4 @@ npm test       # uses Redis database 9
 
 `deploy/gateway` is a small Vercel project. It serves the page, and passes `/api` and `/oidc` to the server, which runs beside Redis in a persistent Vercel Sandbox. The sandbox stops after 45 minutes and wakes on the next request, so that request is slower. To release, put a commit id in `rev.json` and deploy that folder.
 
-Linking a GitHub username does not prove that the player owns it. Each username can be linked only once.
+Linking a GitHub username does not prove that the player owns it, but each username can be linked only once. A player who puts their code in that account's bio gets it marked as verified, and takes it back from anyone who linked it first.

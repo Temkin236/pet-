@@ -59,6 +59,8 @@ export function createStore(url) {
       await redis.set(`github:${login}`, uid, 'NX');
       return redis.get(`github:${login}`);
     },
+    /** Hand an account to whoever proved it is theirs. Returns the player who had it before. */
+    seizeGithub: (login, uid) => redis.set(`github:${login}`, uid, 'GET'),
 
     // teams
     getTeam: (tid) => json(`team:${tid}`),

@@ -1,13 +1,15 @@
 import { CARE, eventAt, levelOf, moodOf, nextGrowth, refusal, simulate, stageOf, turnFor } from '../../shared/rules.js';
 import { api, hasSession } from './api.js';
 import { Creature } from './creature.js';
+import { StreakGarden } from './garden.js';
 import { playChallenge } from './minigames.js';
-import { openPanel, refreshPanel } from './panels.js';
+import { avatar, openPanel, refreshPanel } from './panels.js';
 import { chirp, sound, thud, tone } from './sound.js';
 import { World } from './world.js';
 
 const $ = (sel) => document.querySelector(sel);
 const world = new World($('#scene'));
+const garden = new StreakGarden(world);
 
 const state = { me: null, team: null, online: [], offset: 0, species: 'fox', playing: false };
 const now = () => Date.now() + state.offset;
@@ -44,7 +46,8 @@ const ERRORS = {
   'pet-already-claimed': 'A teammate just claimed a pet for you all.',
   invalid: 'Use letters, numbers, spaces, hyphens, dots and apostrophes.',
   'no-github-user': 'GitHub has no user with that name.',
-  'github-taken': 'Another player already linked that GitHub account.',
+  'github-taken': 'Another player linked that account. If it’s yours, prove it under GitHub.',
+  'no-proof': 'The code isn’t in that account’s bio yet. Save it on GitHub, then check again.',
   'github-down': 'GitHub isn’t answering right now. Try again in a minute.',
   'waking-up': 'Your pet’s home is waking up. Try again in a few seconds.',
   'slow-down': 'Too many tries. Wait a minute and try again.',
@@ -101,6 +104,7 @@ world.tickers.add((dt, time) => {
   world.covered = innerWidth >= 1000 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
   if (!creature) return;
   world.home.visible = !state.playing; // clear the floor for the games
+  garden.root.visible = view === 'play' && !state.playing;
   if (!state.playing) {
     const k = 1 - Math.exp(-dt * 5);
     const { root, rig } = creature;
@@ -124,6 +128,23 @@ $('#scene').addEventListener('pointerdown', () => {
 });
 
 // ---- drawing the interface ----------------------------------------------------------
+
+// Point at the garden to read a day.
+let pointed = false;
+$('#scene').addEventListener('pointermove', () => { pointed = true; });
+$('#scene').addEventListener('pointerleave', () => { $('#day-tip').hidden = true; });
+world.tickers.add(() => {
+  if (state.playing) $('#day-tip').hidden = true;
+  if (!pointed) return;
+  pointed = false;
+  const day = garden.dayAt(world.pointer);
+  const tip = $('#day-tip');
+  tip.hidden = !day;
+  if (!day) return;
+  const when = day.today ? 'Today' : day.date.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  tip.textContent = `${when}: ${day.by.length ? day.by.map(([name, n]) => `${name} ${n}`).join(', ') : 'no contributions'}`;
+  tip.style.transform = `translate(${Math.min(innerWidth - 230, Math.max(8, (world.pointer.x + 1) / 2 * innerWidth - 90))}px, ${(1 - world.pointer.y) / 2 * innerHeight - 56}px)`;
+});
 
 let view = '';
 function setView(next) {
@@ -256,6 +277,10 @@ function render() {
   $('#pet-line').textContent = `Level ${level}, ${moodText}, ${age(now() - pet.bornAt)}`;
   $('#growth').hidden = false;
   drawStreaks(team);
+  garden.show(team.members, now());
+  const left = Math.ceil((86_400_000 - (now() % 86_400_000)) / 60_000);
+  const waiting = team.members.filter((m) => m.github && !m.today).length;
+  $('#day-ends').textContent = waiting ? `GitHub’s day ends in ${Math.floor(left / 60)} h ${left % 60} min` : 'Everyone linked has committed today.';
 
   const turn = turnFor(team, state.me.id, now());
   $('#turn-line').textContent = turnLine(team, turn);
@@ -285,11 +310,14 @@ function drawStreaks({ members, pet }) {
   $('#growth-text').textContent = unlinked.length ? `Waiting for ${unlinked.map((m) => m.name).join(', ')} to link GitHub`
     : broken.length ? `${broken.map((m) => m.name).join(', ')} broke the chain. ${pet.name} is lonely.`
       : next ? `${days(next[1] - pet.teamStreak)} more until it’s ${next[0] === 'young' ? 'bigger' : 'fully grown'}` : 'Fully grown. Don’t break the chain!';
-  $('#growth-bar i').style.transform = `scaleX(${next ? pet.teamStreak / next[1] : 1})`;
+  // The three milestones sit evenly on the track, so each stretch fills on its own scale.
+  const at = pet.teamStreak;
+  $('#growth-bar i').style.transform = `scaleX(${at >= 7 ? 1 : at >= 3 ? 0.5 + (at - 3) / 8 : at / 6})`;
+  [0, 3, 7].forEach((need, i) => $('#milestones').children[i].classList.toggle('reached', at >= need));
 
   $('#streaks').replaceChildren(...members.map((m) => {
     const note = !m.github ? 'GitHub not linked yet' : m.today ? 'Committed today' : m.streak ? 'Commit today to keep it' : 'Commit to start a new streak';
-    const li = make('li', '', make('span', '', m.name), make('span', m.streak ? 'count' : 'count cold', svg('flame'), String(m.streak ?? 0)), make('small', '', note));
+    const li = make('li', '', avatar(m), make('span', 'who', m.name), make('span', m.streak ? 'count' : 'count cold', svg('flame'), String(m.streak ?? 0)), make('small', '', note));
     if (m.week) {
       const week = make('span', 'week', ...m.week.map((on) => make('i', on ? 'on' : '')));
       week.setAttribute('role', 'img');
@@ -404,12 +432,13 @@ function announce(e) {
     left: () => `${e.who} left the team.`,
     abandoned: () => `${e.who} walked away mid-turn. The streak is broken.`,
     claimed: () => `${e.who} claimed ${e.pet} for the team.`,
+    commit: () => `${e.who} committed on GitHub. ${e.pet} got a treat!`,
     grew: () => `${e.pet} is ${{ baby: 'little again: the team streak broke', young: 'growing up', grown: 'fully grown' }[e.stage]}.`,
     revived: () => `A warden brought ${e.pet} back.`,
   }[e.kind]?.();
   if (!text || state.playing) return;
   toast(text);
-  if (e.kind === 'care' && creature) {
+  if (['care', 'commit'].includes(e.kind) && creature) {
     creature.jump(0.6);
     world.burst(creature.root.position.clone().setY(1.3), 0xffd27a, 24);
   }

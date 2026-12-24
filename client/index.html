@@ -23,6 +23,7 @@
   <header id="top" hidden>
     <a class="logo" href="/">streakling</a>
     <nav>
+      <button data-panel="github" id="github-tab">GitHub</button>
       <button data-panel="team">Team</button>
       <button data-panel="board">Rankings</button>
       <button data-panel="admin" id="admin-tab" hidden>Warden</button>
@@ -36,13 +37,18 @@
     <p id="pet-line"></p>
     <div id="growth">
       <div class="flame"><svg><use href="#i-flame"/></svg><strong id="team-streak"></strong><span id="growth-text"></span></div>
-      <div class="track" id="growth-bar"><i></i></div>
+      <div id="path">
+        <div class="track" id="growth-bar"><i></i></div>
+        <ol id="milestones"><li>Baby</li><li>3 days</li><li>7 days</li></ol>
+      </div>
     </div>
   </section>
 
   <details id="today" class="card" hidden>
     <summary>Today’s streaks</summary>
+    <p id="day-ends"></p>
     <ul id="streaks"></ul>
+    <button id="see-garden" class="soft" data-panel="github">See everyone’s GitHub</button>
     <form id="github-form">
       <label>Your GitHub username <input name="login" maxlength="39" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
       <button class="primary">Link my streak</button>
@@ -102,6 +108,7 @@
     <div id="panel-body"></div>
   </aside>
 
+  <p id="day-tip" class="card" hidden></p>
   <div id="toast" role="status"></div>
 </body>
 </html>

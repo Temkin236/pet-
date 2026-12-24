@@ -15,18 +15,21 @@ export async function startWorld() {
   const port = await freePort();
   // Stands in for github.com: streaks maps a login to its days in a row, ending today.
   const streaks = new Map();
+  const bios = new Map();
   const github = createHttp((req, res) => {
-    const login = req.url.split('/')[2];
+    const [, , login, page] = req.url.split('/');
     if (!streaks.has(login)) return res.writeHead(404).end();
+    if (!page) return res.end(JSON.stringify({ login, bio: bios.get(login) ?? null }));
     res.end(Array.from({ length: 30 }, (_, ago) => {
       const date = new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
-      return `<td tabindex="0" data-date="${date}" id="d-${ago}" data-level="${ago < streaks.get(login) ? 2 : 0}" class="ContributionCalendar-day"></td>`;
+      return `<td tabindex="0" data-date="${date}" id="d-${ago}" data-level="${ago < streaks.get(login) ? 2 : 0}" class="ContributionCalendar-day"></td>
+        <tool-tip for="d-${ago}" class="sr-only">${ago < streaks.get(login) ? '1,204 contributions' : 'No contributions'} on that day.</tool-tip>`;
     }).join(''));
   });
   await new Promise((resolve) => { github.listen(0, resolve); });
   const config = loadConfig({
     NODE_ENV: 'test', PORT: String(port), APP_ORIGIN: `http://localhost:${port}`, ADMIN_PASSWORD: 'warden-password',
-    GITHUB_URL: `http://localhost:${github.address().port}`,
+    GITHUB_URL: `http://localhost:${github.address().port}`, GITHUB_API_URL: `http://localhost:${github.address().port}`,
     REDIS_URL: process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:6379/9', LEADERBOARD_TTL: '2',
   });
   const redis = new Redis(config.redisUrl);
@@ -35,7 +38,7 @@ export async function startWorld() {
   const { app, store } = await createApp(config);
   const server = await new Promise((resolve) => { const s = app.listen(port, () => resolve(s)); });
   return {
-    config, store, streaks,
+    config, store, streaks, bios,
     person: () => new Person(config.origin),
     async stop() {
       server.closeAllConnections();

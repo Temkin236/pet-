@@ -62,6 +62,13 @@ export function levelOf(xp) {
 export const GROWTH = [['baby', 0], ['young', 3], ['grown', 7]];
 export const stageOf = (teamStreak) => GROWTH.findLast(([, days]) => teamStreak >= days)[0];
 export const nextGrowth = (teamStreak) => GROWTH.find(([, days]) => teamStreak < days) ?? null;
+
+/** The first time each day a teammate's GitHub shows a contribution, the pet gets a treat. */
+export const TREAT = { need: 8, xp: 15 };
+export function giveTreat(pet) {
+  for (const need of Object.keys(pet.needs)) pet.needs[need] = Math.min(100, pet.needs[need] + TREAT.need);
+  pet.xp += TREAT.xp;
+}
 export const teamStreakOf = (members) => Math.min(...members.map((m) => m.streak ?? 0));
 
 export function newPet({ id, name, species, now }) {
