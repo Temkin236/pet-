@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n api,web \"node --watch server/index.js\" \"vite client\"",
+    "dev": "concurrently -k -n api,web \"APP_ORIGIN=http://localhost:5173 node --watch server/index.js\" \"vite client\"",
     "build": "vite build client",
     "start": "node server/index.js",
     "test": "vitest run",

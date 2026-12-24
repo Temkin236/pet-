@@ -100,6 +100,7 @@ world.tickers.add((dt, time) => {
   world.lookY = view === 'play' && !state.playing ? 0.72 : innerWidth < 760 && view !== 'play' ? 0.1 : 1.12;
   world.covered = innerWidth >= 1000 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
   if (!creature) return;
+  world.home.visible = !state.playing; // clear the floor for the games
   if (!state.playing) {
     const k = 1 - Math.exp(-dt * 5);
     const { root, rig } = creature;
@@ -357,7 +358,7 @@ function celebrate({ action, score, gain, xp, leveled, level, streak, repeated, 
     return;
   }
   const at = creature.root.position.clone().setY(1.3);
-  world.burst(at, 0xffd27a, 30 + percent / 2, { speed: 2.4 });
+  world.burst(at, 0xffd27a, 30 + Math.round(percent / 2), { speed: 2.4 });
   creature.jump(0.6 + score * 0.5);
   chirp();
   if (leveled) {
