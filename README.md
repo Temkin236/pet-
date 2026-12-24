@@ -2,7 +2,13 @@
 
 A 3D pet that a team adopts together. It grows while everyone keeps their GitHub streak, and it only survives if teammates take turns caring for it.
 
-Live: https://streakling-opal.vercel.app
+**Play it live: [streakling-opal.vercel.app](https://streakling-opal.vercel.app)**
+
+[![A fox in a flower crown sits in its nest. Behind it, purple blocks show the team's GitHub activity.](docs/screenshot-pet.jpg)](https://streakling-opal.vercel.app)
+
+![The welcome page](docs/screenshot-welcome.jpg)
+
+Built by [Temkin236](https://github.com/Temkin236).
 
 ## How it plays
 
