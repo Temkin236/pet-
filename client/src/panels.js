@@ -6,6 +6,11 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((c) => c != null));
   return node;
 }
+/** Their GitHub picture, or their initial until they link an account. */
+export function avatar(m) {
+  if (!m.github) return el('span', { className: 'avatar', textContent: [...m.name][0].toUpperCase() });
+  return el('img', { className: `avatar ${m.today ? 'lit' : ''}`, src: `https://github.com/${encodeURIComponent(m.github)}.png?size=80`, alt: '', loading: 'lazy' });
+}
 const button = (text, onclick) => el('button', { textContent: text, onclick });
 const ago = (ms) => {
   const m = Math.floor(ms / 60_000);
@@ -22,17 +27,17 @@ let current = null;
 
 export async function openPanel(name, ctx) {
   current = name;
-  $('#panel-title').textContent = { team: 'Team', board: 'Rankings', admin: 'Warden' }[name];
+  $('#panel-title').textContent = { github: 'GitHub', team: 'Team', board: 'Rankings', admin: 'Warden' }[name];
   await draw(ctx);
   $('#panel').hidden = false;
   $('#panel-close').focus();
 }
 export function refreshPanel(ctx) {
-  if (!$('#panel').hidden && current === 'team') draw(ctx);
+  if (!$('#panel').hidden && (current === 'team' || (current === 'github' && !$('#panel-body').contains(document.activeElement)))) draw(ctx);
 }
 
 const fill = (...nodes) => $('#panel-body').replaceChildren(...nodes);
-const draw = (ctx) => ({ team, board, admin })[current](ctx);
+const draw = (ctx) => ({ github, team, board, admin })[current](ctx);
 
 function describe(e, ctx) {
   const verb = ctx.ACTIONS[e.action]?.verb.toLowerCase();
@@ -43,10 +48,65 @@ function describe(e, ctx) {
     claimed: () => `${e.who} claimed ${e.pet}`,
     abandoned: () => `${e.who} left a turn unfinished (${verb})`,
     died: () => `${e.pet} died`,
+    commit: () => `${e.who} made ${e.count} ${e.count === 1 ? 'contribution' : 'contributions'} on GitHub. ${e.pet} got a treat`,
     grew: () => `${e.pet} changed size at a ${e.days}-day team streak`,
     revived: () => `${e.pet} was brought back by a warden`,
     event: () => `A warden sent a ${e.type}`,
   }[e.kind]?.() ?? '';
+}
+
+const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+
+function calendar(m, now) {
+  const first = now - (m.levels.length - 1) * 86_400_000;
+  // Rows are weekdays, as on GitHub, so the first column may start partway down.
+  const lead = new Date(first).getUTCDay();
+  const graph = el('div', { className: 'graph', role: 'img', ariaLabel: `${m.name}: ${m.counts.filter(Boolean).length} active days in the last 16 weeks` });
+  for (let i = 0; i < lead; i++) graph.append(el('i', { className: 'none' }));
+  [...m.levels].forEach((level, i) => {
+    const date = new Date(first + i * 86_400_000).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    graph.append(el('i', { className: `l${level}`, title: `${date}: ${plural(m.counts[i], 'contribution')}` }));
+  });
+  return graph;
+}
+
+async function github(ctx) {
+  const { state, api, guard, accept, toast } = ctx;
+  if (!state.team) return fill(el('p', { textContent: 'Join a team first.' }));
+  const me = state.team.members.find((m) => m.id === state.me.id);
+  state.proof ??= (await api('GET', '/github/proof')).code;
+  const people = state.team.members.map((m) => el('article', { className: 'coder' },
+    el('header', {}, avatar(m), el('div', {},
+      el('strong', { textContent: m.name }),
+      m.github
+        ? el('a', { href: `https://github.com/${encodeURIComponent(m.github)}`, target: '_blank', rel: 'noopener noreferrer', textContent: `@${m.github}${m.verified ? ', verified' : ''}` })
+        : el('small', { textContent: 'GitHub not linked yet' }))),
+    m.levels ? el('dl', {}, ...[['Streak', m.streak], ['Best', m.best], ['Past year', m.total]].map(([name, n]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: n.toLocaleString('en') })))) : null,
+    m.levels ? calendar(m, ctx.now()) : null));
+
+  const input = el('input', { name: 'login', maxLength: 39, required: true, autocomplete: 'off', autocapitalize: 'none', spellcheck: false, value: me.github ?? '' });
+  const form = el('form', { className: 'link' }, el('label', { textContent: 'Your GitHub username' }, input));
+  const save = (path, done) => guard(async () => {
+    if (!form.reportValidity()) return;
+    accept(await api('POST', path, { login: input.value }));
+    document.activeElement?.blur();
+    await github(ctx);
+    toast(done);
+  });
+  const linkIt = save('/github', 'GitHub linked.');
+  form.addEventListener('submit', (e) => { e.preventDefault(); linkIt(); });
+  form.append(el('button', { textContent: me.github ? 'Change account' : 'Link my streak' }));
+  const proof = me.verified ? [] : [
+    el('h3', { textContent: 'Prove it’s yours' }),
+    el('p', { className: 'note', textContent: 'Put this code anywhere in your GitHub bio, save, then check. You can remove it straight after.' }),
+    el('p', { className: 'proof', textContent: state.proof }),
+    el('div', { className: 'actions' },
+      button('Copy code', guard(async () => { await navigator.clipboard.writeText(state.proof); toast('Code copied.'); })),
+      el('a', { className: 'button', href: 'https://github.com/settings/profile', target: '_blank', rel: 'noopener noreferrer', textContent: 'Open GitHub profile' }),
+      button('Check my bio', save('/github/verify', 'Verified. That account is yours.'))),
+  ];
+  fill(el('p', { className: 'note', textContent: 'Each day someone commits, the pet gets a treat. It grows with the shortest streak on the team.' }),
+    ...people, form, ...proof);
 }
 
 function team(ctx) {

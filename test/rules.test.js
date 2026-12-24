@@ -108,7 +108,7 @@ describe('streaks', () => {
   });
   it('reads GitHub’s calendar markup whatever order the attributes come in', () => {
     const html = '<td data-level="0" class="ContributionCalendar-day" data-date="2026-12-24"></td><td data-date="2026-12-23" data-level="4" class="ContributionCalendar-day x">';
-    expect(parseCalendar(html)).toEqual([['2026-12-23', 4], ['2026-12-24', 0]]);
+    expect(parseCalendar(html)).toEqual([['2026-12-23', 4, 4], ['2026-12-24', 0, 0]]);
   });
   it('grows with the team streak and shrinks when it breaks', () => {
     expect([0, 3, 7, 40].map(R.stageOf)).toEqual(['baby', 'young', 'grown', 'grown']);

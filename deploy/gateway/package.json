@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "git clone https://github.com/Temkin236/pet- app && cd app && git checkout $(node -p \"require('../rev.json').rev\") && npm ci && npm run build && mv dist ../dist"
+    "build": "rm -rf app dist && git clone https://github.com/Temkin236/pet- app && cd app && git checkout $(node -p \"require('../rev.json').rev\") && npm ci && npm run build && mv dist ../dist"
   },
   "dependencies": { "@vercel/sandbox": "5.4.1" }
 }
