@@ -22,7 +22,7 @@ let current = null;
 
 export async function openPanel(name, ctx) {
   current = name;
-  $('#panel-title').textContent = { team: 'Team', board: 'Burrows', admin: 'Warden' }[name];
+  $('#panel-title').textContent = { team: 'Team', board: 'Rankings', admin: 'Warden' }[name];
   await draw(ctx);
   $('#panel').hidden = false;
   $('#panel-close').focus();
@@ -43,6 +43,7 @@ function describe(e, ctx) {
     claimed: () => `${e.who} claimed ${e.pet}`,
     abandoned: () => `${e.who} left a turn unfinished (${verb})`,
     died: () => `${e.pet} died`,
+    grew: () => `${e.pet} changed size at a ${e.days}-day team streak`,
     revived: () => `${e.pet} was brought back by a warden`,
     event: () => `A warden sent a ${e.type}`,
   }[e.kind]?.() ?? '';
@@ -86,7 +87,7 @@ async function board(ctx) {
       el('span', { textContent: `${cache.hits} hits, ${cache.misses} misses` })),
     button('Check again', ctx.guard(() => board(ctx))),
     el('ul', {}, ...rows.map((r, i) => el('li', { textContent: `${i + 1}. ${r.pet}` }, el('small', {
-      textContent: `Level ${r.level} ${SPECIES[r.species]}, ${r.xp} points, ${MOOD[r.mood]}. ${r.team}, ${r.members} ${r.members === 1 ? 'person' : 'people'}, ${span(r.age)}`,
+      textContent: `${r.teamStreak}-day team streak, level ${r.level} ${SPECIES[r.species]}, ${MOOD[r.mood]}. ${r.team}, ${r.members} ${r.members === 1 ? 'person' : 'people'}, ${span(r.age)}`,
     })))),
     ...(rows.length ? [] : [el('p', { className: 'note', textContent: 'No pets yet. Yours could be first.' })]),
   );
@@ -94,7 +95,7 @@ async function board(ctx) {
 
 async function admin(ctx) {
   const { api, guard, state } = ctx;
-  const { users, teams, cache } = await api('GET', '/admin/overview');
+  const { users, teams, cache, streaks } = await api('GET', '/admin/overview');
   const act = (method, path, data) => guard(async () => {
     await api(method, path, data);
     await admin(ctx);
@@ -113,9 +114,10 @@ async function admin(ctx) {
     })),
     el('h3', { textContent: 'People' }),
     el('ul', {}, ...users.map((u) => el('li', {}, el('div', { className: 'row' },
-      el('span', { textContent: u.name }, el('small', { textContent: `${u.email ?? 'no email'}, ${u.role}` })),
+      el('span', { textContent: u.name }, el('small', { textContent: `${u.github ? `GitHub ${u.github}` : 'no GitHub'}, ${u.role}` })),
       u.id === state.me.id ? null : button(u.role === 'admin' ? 'Make user' : 'Make admin', act('PATCH', `/admin/users/${u.id}`, { role: u.role === 'admin' ? 'user' : 'admin' })))))),
-    el('h3', { textContent: 'Leaderboard cache' }),
-    el('div', { className: 'row' }, el('span', { textContent: `${cache.hits} hits, ${cache.misses} misses` }), button('Clear cache', act('DELETE', '/admin/cache'))),
+    el('h3', { textContent: 'Redis cache' }),
+    el('p', { className: 'note', textContent: `GitHub streaks: ${streaks.hits} hits, ${streaks.misses} misses` }),
+    el('div', { className: 'row' }, el('span', { textContent: `Rankings: ${cache.hits} hits, ${cache.misses} misses` }), button('Clear cache', act('DELETE', '/admin/cache'))),
   );
 }

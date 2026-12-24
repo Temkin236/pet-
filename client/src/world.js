@@ -9,12 +9,12 @@ const rand = (a = 1, b = 0) => b + Math.random() * (a - b);
 
 // What the clearing looks like in each kind of weather.
 const WEATHER = {
-  clear: { sky: 0xd9a664, fog: 0.05, sun: 0xffc27a, sunPower: 4.2, fill: 1.05, rain: 0, wind: 0.25 },
-  storm: { sky: 0x3d4d5e, fog: 0.085, sun: 0x9db6d6, sunPower: 1.1, fill: 0.9, rain: 1, wind: 1.3 },
-  mudrain: { sky: 0x6f5b45, fog: 0.08, sun: 0xd9b48a, sunPower: 1.5, fill: 0.95, rain: 0.7, wind: 0.7 },
-  heatwave: { sky: 0xff9a4a, fog: 0.04, sun: 0xff9d4d, sunPower: 6.4, fill: 1.2, rain: 0, wind: 0.05 },
-  craving: { sky: 0xd9a0a8, fog: 0.05, sun: 0xffb0a0, sunPower: 3.8, fill: 1.1, rain: 0, wind: 0.35 },
-  gone: { sky: 0x27324a, fog: 0.09, sun: 0x8fa6e0, sunPower: 1.2, fill: 0.7, rain: 0, wind: 0.1 },
+  clear: { sky: 0xa585ee, low: 0xffd3e6, fog: 0.014, sun: 0xffeccf, sunPower: 3.3, fill: 0.95, rain: 0, wind: 0.25 },
+  storm: { sky: 0x6f6a9c, low: 0xa9a3c9, fog: 0.03, sun: 0xc9d0ff, sunPower: 1.1, fill: 1, rain: 1, wind: 1.3 },
+  mudrain: { sky: 0xa58fa6, low: 0xd9c0b0, fog: 0.03, sun: 0xf0d8c0, sunPower: 1.7, fill: 1.1, rain: 0.7, wind: 0.7 },
+  heatwave: { sky: 0xffb48f, low: 0xffe6a8, fog: 0.016, sun: 0xffc27a, sunPower: 4.6, fill: 1.25, rain: 0, wind: 0.05 },
+  craving: { sky: 0xf4b6d2, low: 0xfff0d8, fog: 0.016, sun: 0xffe0e0, sunPower: 3.3, fill: 1.25, rain: 0, wind: 0.35 },
+  gone: { sky: 0x4a4380, low: 0x9186c4, fog: 0.03, sun: 0xb9b4ff, sunPower: 1.2, fill: 0.8, rain: 0, wind: 0.1 },
 };
 
 function noiseTexture(base, spread, stretch = 1) {
@@ -46,12 +46,13 @@ export class World {
   constructor(canvas) {
     const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer = renderer;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(WEATHER.clear.sky);
-    this.scene.fog = new THREE.FogExp2(WEATHER.clear.sky, WEATHER.clear.fog);
+    this.scene.background = new THREE.Color(WEATHER.clear.low);
+    this.scene.fog = new THREE.FogExp2(WEATHER.clear.low, WEATHER.clear.fog);
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
     this.pointer = new THREE.Vector2();
     this.clock = new THREE.Timer();
@@ -66,14 +67,16 @@ export class World {
     this.lights();
     this.ground();
     this.grass();
-    this.forest();
-    this.burrow();
+    this.sky();
+    this.garden();
+    this.nest();
+    this.memorial();
     this.air();
 
     const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.7, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.5, 1);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -95,26 +98,26 @@ export class World {
     Object.assign(this.sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 18 });
     this.sun.shadow.normalBias = 0.06;
     this.sun.shadow.radius = 5;
-    this.rim = new THREE.DirectionalLight(0xffd9a0, 2.4);
+    this.rim = new THREE.DirectionalLight(0xffc9ee, 1.3);
     this.rim.position.set(3.5, 3.5, -5);
-    this.fill = new THREE.HemisphereLight(0xffe6c4, 0x4d4130, WEATHER.clear.fill);
+    this.fill = new THREE.HemisphereLight(0xfff4ff, 0xb39ac9, WEATHER.clear.fill);
     this.scene.add(this.sun, this.rim, this.fill);
 
     // A soft studio of glowing panels, only for reflections in eyes and wet noses.
     const studio = new THREE.Scene();
-    studio.background = new THREE.Color(0x40382c);
+    studio.background = new THREE.Color(0x8f7fb8);
     const panel = (color, x, y, z, s) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
       m.position.set(x, y, z);
       m.lookAt(0, 0, 0);
       studio.add(m);
     };
-    panel(new THREE.Color(9, 6.6, 4), -5, 6, 4, 4);
+    panel(new THREE.Color(8, 7, 6.4), -5, 6, 4, 4);
     panel(new THREE.Color(2.4, 3, 3.6), 5, 5, 3, 3);
-    panel(new THREE.Color(0.2, 0.35, 0.12), 0, -5, 0, 14);
+    panel(new THREE.Color(0.5, 0.42, 0.6), 0, -5, 0, 14);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(studio, 0.03).texture;
-    this.scene.environmentIntensity = 0.35;
+    this.scene.environmentIntensity = 0.25;
     pmrem.dispose();
   }
 
@@ -127,7 +130,7 @@ export class World {
       const [x, z] = [pos.getX(i), pos.getZ(i)];
       pos.setY(i, heightAt(x, z));
       const path = Math.max(0, 1 - Math.hypot(x, z) / 2.3);
-      c.set(0x3c4a1f).lerp(new THREE.Color(0x7d5b38), Math.min(1, path * 1.7 + rand(0.12)));
+      c.set(0x5fa673).lerp(new THREE.Color(0xc7a0d8), Math.min(1, path * 1.7 + rand(0.12)));
       colors.push(c.r, c.g, c.b);
     }
     plane.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -160,7 +163,7 @@ export class World {
           transformed.xz += vUp * vUp * sway * (0.02 + 0.07 * uWind);`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vUp;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.32, 1.3, vUp);');
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.62, 1.22, vUp);');
     };
     const count = 26000;
     const mesh = new THREE.InstancedMesh(blade, mat, count);
@@ -175,40 +178,70 @@ export class World {
       o.scale.setScalar(rand(1.25, 0.6) * Math.min(1, 0.3 + (r - 1.2) * 0.55));
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.setHSL(rand(0.25, 0.17), rand(0.55, 0.38), rand(0.34, 0.2)));
+      mesh.setColorAt(i, c.setHSL(rand(0.42, 0.3), rand(0.5, 0.36), rand(0.52, 0.36)));
     }
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     this.scene.add(mesh);
   }
 
-  forest() {
-    const bark = noiseTexture('#6b5140', 0.3, 9);
-    bark.repeat.set(3, 5);
-    const mat = new THREE.MeshStandardMaterial({ map: bark, bumpMap: bark, bumpScale: 5, roughness: 1 });
-    for (let i = 0; i < 120; i++) {
-      const a = rand(Math.PI * 2);
-      const r = 6.4 + 15 * Math.random() ** 0.8;
-      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
-      if (z > 2.5) continue; // keep the camera's side open
-      if (Math.hypot(x + 3.1, z + 4.2) < 2.6 || (Math.abs(x) < 1.1 && z > -9)) continue; // and the burrow and the pet clear
-      const w = rand(0.42, 0.18);
-      const geo = new THREE.CylinderGeometry(w * 0.7, w, 12, 14, 12);
-      const p = geo.attributes.position;
-      for (let j = 0; j < p.count; j++) {
-        const flare = 1 + Math.max(0, -5 - p.getY(j)) * 0.7;
-        const knot = 1 + Math.sin(Math.atan2(p.getZ(j), p.getX(j)) * 5 + p.getY(j)) * 0.06;
-        p.setX(j, p.getX(j) * flare * knot);
-        p.setZ(j, p.getZ(j) * flare * knot);
-      }
-      geo.computeVertexNormals();
-      const tree = new THREE.Mesh(geo, mat);
-      tree.position.set(x, 5.8 + heightAt(x, z), z);
-      tree.rotation.set(rand(0.05, -0.05), rand(6), rand(0.05, -0.05));
-      this.scene.add(tree);
-    }
+  sky() {
+    this.skyLow = { value: new THREE.Color(WEATHER.clear.low) };
+    this.skyTop = { value: new THREE.Color(WEATHER.clear.sky) };
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { uLow: this.skyLow, uTop: this.skyTop },
+      vertexShader: 'varying float vY; void main() { vY = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying float vY; uniform vec3 uLow, uTop; void main() { gl_FragColor = vec4(mix(uLow, uTop, smoothstep(-0.02, 0.3, vY)), 1.0); }',
+    }));
+    this.scene.add(dome);
 
-    const stone = noiseTexture('#8b8a80', 0.25);
+    // Clouds are heaps of soft spheres that drift past.
+    const puff = new THREE.SphereGeometry(1, 28, 20);
+    const fluffy = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xcdb4ff, emissiveIntensity: 0.3, fog: false });
+    this.clouds = [[-10, 5.2, -24, 1.4], [9, 5.8, -26, 1.5], [-15, 1.6, -17, 2.3], [14.5, 1.8, -16, 2.2], [-5, 1, -20, 2.1], [6, 0.9, -21, 2.3]].map(([x, y, z, s]) => {
+      const cloud = new THREE.Group();
+      for (let i = 0; i < 9; i++) {
+        const m = new THREE.Mesh(puff, fluffy);
+        const across = (i - 4) / 4;
+        m.position.set(across * 1.9, (1 - across * across) * 0.6 + rand(0.2, -0.1), rand(0.5, -0.5));
+        m.scale.setScalar(rand(0.85, 0.6) * (1.15 - Math.abs(across) * 0.5));
+        cloud.add(m);
+      }
+      cloud.position.set(x, y, z);
+      cloud.scale.setScalar(s);
+      cloud.userData.x = x;
+      this.scene.add(cloud);
+      return cloud;
+    });
+  }
+
+  garden() {
+    // Little daisies through the grass
+    const petal = new THREE.SphereGeometry(0.05, 10, 8).scale(1, 0.35, 0.6).translate(0.055, 0, 0);
+    const petals = new THREE.InstancedMesh(petal, new THREE.MeshStandardMaterial({ roughness: 0.6 }), 160 * 5);
+    const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffd45e, roughness: 0.5 }), 160);
+    const o = new THREE.Object3D();
+    const tint = [0xffffff, 0xc9a7ff, 0xffb3cf].map((c) => new THREE.Color(c));
+    for (let i = 0; i < 160; i++) {
+      const a = rand(Math.PI * 2);
+      const r = rand(8, 1.9);
+      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+      const y = heightAt(x, z) + rand(0.36, 0.2);
+      const size = rand(1.3, 0.8);
+      for (let k = 0; k < 5; k++) {
+        o.position.set(x, y, z);
+        o.rotation.set(0.5, (k / 5) * Math.PI * 2, 0, 'XYZ');
+        o.scale.setScalar(size);
+        o.updateMatrix();
+        petals.setMatrixAt(i * 5 + k, o.matrix);
+        petals.setColorAt(i * 5 + k, tint[i % 3]);
+      }
+      hearts.setMatrixAt(i, o.matrix);
+    }
+    this.scene.add(petals, hearts);
+
+    const stone = noiseTexture('#d8d2e4', 0.14);
     for (const [x, z, s] of [[2.5, -0.9, 0.5], [3.1, -0.4, 0.3], [-2.9, 0.5, 0.34], [2.2, 1.6, 0.17], [-1.9, 1.7, 0.13], [4.6, -2.6, 0.9]]) {
       const geo = new THREE.IcosahedronGeometry(s, 5);
       const p = geo.attributes.position;
@@ -221,7 +254,7 @@ export class World {
         const bump = Math.sin(n.x * 4 + x * 9) * Math.cos(n.y * 5 + z * 7) * 0.16 + Math.sin(n.z * 9 + x) * 0.06;
         v.multiplyScalar(1 + bump);
         p.setXYZ(i, v.x, v.y * 0.7, v.z);
-        c.set(0xa39d90).lerp(new THREE.Color(0x4f6426), Math.max(0, Math.min(1, n.y * 1.8 + bump * 4 - 0.2)));
+        c.set(0xc9bfdc).lerp(new THREE.Color(0x8fc48f), Math.max(0, Math.min(1, n.y * 1.8 + bump * 4 - 0.2)));
         colors.push(c.r, c.g, c.b);
       }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -236,10 +269,10 @@ export class World {
     const stem = new THREE.CylinderGeometry(0.22, 0.32, 1, 14);
     for (const [x, z, s] of [[2.05, -0.5, 0.14], [2.25, -0.25, 0.09], [-2.45, 0.85, 0.12], [-2.3, 1.15, 0.07], [1.95, 1.25, 0.08], [-3.4, -0.3, 0.16]]) {
       const g = new THREE.Group();
-      const top = new THREE.Mesh(cap, new THREE.MeshPhysicalMaterial({ color: 0xb8391f, roughness: 0.35, clearcoat: 0.5, side: THREE.DoubleSide }));
+      const top = new THREE.Mesh(cap, new THREE.MeshPhysicalMaterial({ color: 0xa77be8, roughness: 0.3, clearcoat: 0.5, side: THREE.DoubleSide }));
       top.position.y = 1.1;
       top.scale.set(1, 0.75, 1);
-      const foot = new THREE.Mesh(stem, new THREE.MeshStandardMaterial({ color: 0xeadfc8, roughness: 0.8 }));
+      const foot = new THREE.Mesh(stem, new THREE.MeshStandardMaterial({ color: 0xfff6ea, roughness: 0.8 }));
       foot.position.y = 0.6;
       g.add(top, foot);
       g.scale.setScalar(s);
@@ -249,68 +282,91 @@ export class World {
     }
   }
 
-  /** The pet's home: a grassy mound with a round door and a lamp inside. */
-  burrow() {
-    const home = new THREE.Group();
-    home.position.set(-3.1, 0.1, -4.2);
-    home.rotation.y = 0.42;
-    const geo = new THREE.SphereGeometry(1.75, 64, 40);
+  /** A golden straw nest, and the egg every pet hatches from. */
+  nest() {
+    this.home = new THREE.Group();
+    const straw = new THREE.CylinderGeometry(0.018, 0.012, 0.75, 5).rotateZ(Math.PI / 2);
+    const mesh = new THREE.InstancedMesh(straw, new THREE.MeshStandardMaterial({ roughness: 0.65 }), 1100);
+    const o = new THREE.Object3D();
+    const c = new THREE.Color();
+    for (let i = 0; i < mesh.count; i++) {
+      const a = rand(Math.PI * 2);
+      const around = rand(Math.PI * 2);
+      const thick = 0.2 * Math.sqrt(Math.random());
+      const r = 0.92 + Math.cos(around) * thick;
+      o.position.set(Math.cos(a) * r, 0.17 + Math.sin(around) * thick, Math.sin(a) * r);
+      o.rotation.set(rand(0.35, -0.35), -a + Math.PI / 2 + rand(0.5, -0.5), rand(0.45, -0.45));
+      o.scale.setScalar(rand(1.1, 0.6));
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+      mesh.setColorAt(i, c.setHSL(rand(0.125, 0.09), rand(0.85, 0.65), rand(0.72, 0.5)));
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.home.add(mesh);
+    this.scene.add(this.home);
+
+    this.egg = new THREE.Group();
+    const geo = new THREE.SphereGeometry(0.72, 72, 54);
     const p = geo.attributes.position;
     const colors = [];
-    const c = new THREE.Color();
+    const blots = [[0.6, 0.5, 0.62, 0.3], [-0.75, 0.15, 0.6, 0.34], [0.8, -0.45, 0.4, 0.38], [-0.45, -0.75, 0.5, 0.3], [-0.35, 0.85, 0.4, 0.2], [0.1, 0.4, -0.9, 0.5], [0.25, -0.8, 0.55, 0.16]];
     for (let i = 0; i < p.count; i++) {
       const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-      const k = 1 + Math.sin(x * 3) * Math.cos(z * 2.6 + y) * 0.05;
-      p.setXYZ(i, x * k * 1.15, y * k * 0.95, Math.min(z * k, 1.2));
-      c.set(0x3a4a1e).lerp(new THREE.Color(0x6a5030), z > 1 ? 0.75 : rand(0.25));
+      const n = new THREE.Vector3(x, y, z).normalize();
+      const slim = 1 - 0.17 * Math.max(0, n.y) ** 1.3;
+      p.setXYZ(i, x * slim, y * (n.y > 0 ? 1.38 : 1.08), z * slim);
+      const near = blots.some(([bx, by, bz, size]) => n.distanceTo(new THREE.Vector3(bx, by, bz).normalize()) < size);
+      c.set(near ? 0xb79af0 : 0xfdf4ff);
       colors.push(c.r, c.g, c.b);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const soil = noiseTexture('#c4bcb0', 0.3);
-    soil.repeat.set(9, 6);
-    const mound = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: soil, bumpMap: soil, bumpScale: 4, roughness: 1 }));
-    mound.receiveShadow = mound.castShadow = true;
+    const shell = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }));
+    shell.castShadow = true;
+    const heart = new THREE.Shape();
+    heart.moveTo(0, -0.24);
+    heart.bezierCurveTo(-0.34, 0.02, -0.27, 0.27, -0.12, 0.25);
+    heart.bezierCurveTo(-0.05, 0.24, 0, 0.18, 0, 0.13);
+    heart.bezierCurveTo(0, 0.18, 0.05, 0.24, 0.12, 0.25);
+    heart.bezierCurveTo(0.27, 0.27, 0.34, 0.02, 0, -0.24);
+    const badge = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(heart, { depth: 0.05, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 6, curveSegments: 24 }),
+      new THREE.MeshPhysicalMaterial({ color: 0x8a63dc, roughness: 0.25, clearcoat: 0.8 }),
+    );
+    badge.position.set(0, 0.1, 0.66);
+    badge.rotation.x = -0.06;
+    this.egg.add(shell, badge);
+    this.egg.position.y = 0.86;
+    this.egg.visible = false;
+    this.home.add(this.egg);
+  }
 
-    const wood = noiseTexture('#7a5230', 0.3, 5);
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.09, 18, 60), new THREE.MeshStandardMaterial({ map: wood, bumpMap: wood, bumpScale: 3, roughness: 0.8 }));
-    frame.position.set(0, 0.66, 1.22);
-    frame.castShadow = true;
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.64, 48), new THREE.ShaderMaterial({
-      uniforms: furUniforms,
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform float uTime;
-        void main() {
-          float d = distance(vUv, vec2(0.5, 0.34));
-          float flicker = 1.0 + 0.06 * sin(uTime * 7.0) + 0.04 * sin(uTime * 13.0);
-          gl_FragColor = vec4(mix(vec3(1.5, 0.72, 0.22), vec3(0.05, 0.022, 0.012), smoothstep(0.0, 0.52, d)) * flicker, 1.0);
-        }`,
-    }));
-    glow.position.set(0, 0.66, 1.215);
-    this.lamp = new THREE.PointLight(0xff9a3c, 5, 5, 1.8);
-    this.lamp.position.set(0, 0.7, 1.75);
-    home.add(mound, frame, glow, this.lamp);
+  /** The egg rocks harder and harder, then bursts. Resolves when the shell is gone. */
+  hatch() {
+    this.egg.visible = true;
+    return new Promise((resolve) => {
+      let t = 0;
+      const tick = (dt) => {
+        t += dt;
+        this.egg.rotation.z = Math.sin(t * 22) * 0.05 * t;
+        this.egg.scale.setScalar(1 + Math.sin(t * 9) * 0.015 * t);
+        if (t < 1.9) return;
+        this.tickers.delete(tick);
+        this.egg.visible = false;
+        this.egg.rotation.z = 0;
+        const at = this.home.position.clone().setY(1);
+        this.burst(at, 0xfff2ff, 70, { speed: 3.4, size: 0.2, glow: false });
+        this.burst(at, 0xb79af0, 50, { speed: 2.8, size: 0.16 });
+        resolve();
+      };
+      this.tickers.add(tick);
+    });
+  }
 
-    // Grass growing on the mound
-    const tuft = new THREE.ConeGeometry(0.02, 0.24, 4).translate(0, 0.1, 0);
-    const tufts = new THREE.InstancedMesh(tuft, new THREE.MeshStandardMaterial({ roughness: 0.8 }), 3200);
-    const o = new THREE.Object3D();
-    const v = new THREE.Vector3();
-    for (let i = 0; i < tufts.count; i++) {
-      do v.setFromSphericalCoords(1, Math.acos(rand(1, 0.02)), rand(Math.PI * 2)); while (v.z > 0.6);
-      o.position.set(v.x * 1.75 * 1.15, v.y * 1.75 * 0.95, v.z * 1.75);
-      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
-      o.scale.setScalar(rand(1.3, 0.6));
-      o.updateMatrix();
-      tufts.setMatrixAt(i, o.matrix);
-      tufts.setColorAt(i, c.setHSL(rand(0.24, 0.17), 0.45, rand(0.3, 0.15)));
-    }
-    home.add(tufts);
-    this.scene.add(home);
-
+  memorial() {
     // Shown only when a pet has died.
     this.marker = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 8, 24), new THREE.MeshStandardMaterial({ map: noiseTexture('#9a988f', 0.22), roughness: 0.95 }));
+    const slab = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.5, 8, 24), new THREE.MeshStandardMaterial({ map: noiseTexture('#cfc6e4', 0.12), roughness: 0.95 }));
     slab.scale.z = 0.35;
     slab.position.y = 0.4;
     const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xf5e6c8, emissive: 0xff8a30, emissiveIntensity: 0.25 }));
@@ -343,7 +399,7 @@ export class World {
     const motes = new Float32Array(90 * 3).map((_, i) => (i % 3 === 1 ? rand(3.4, 0.2) : rand(5, -5)));
     this.motes = new THREE.Points(
       new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(motes, 3)),
-      new THREE.PointsMaterial({ map: dot, color: 0xffe2a0, size: 0.055, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.PointsMaterial({ map: dot, color: 0xffffff, size: 0.075, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     this.motes.frustumCulled = false;
     this.scene.add(this.motes);
@@ -355,7 +411,7 @@ export class World {
       uniforms: { uPower: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `varying vec2 vUv; uniform float uPower;
-        void main() { float a = sin(vUv.x * 3.1416) * smoothstep(0.0, 0.5, vUv.y) * 0.13 * uPower; gl_FragColor = vec4(1.0, 0.78, 0.45, a); }`,
+        void main() { float a = sin(vUv.x * 3.1416) * smoothstep(0.0, 0.5, vUv.y) * 0.07 * uPower; gl_FragColor = vec4(1.0, 0.95, 0.9, a); }`,
     });
     this.shaftPower = shaftMat.uniforms.uPower;
     for (const [x, z, w] of [[-3.6, -3.8, 0.9], [-1.4, -4.6, 0.6], [1.2, -4.2, 1.1], [3.4, -5, 0.8]]) {
@@ -426,8 +482,10 @@ export class World {
 
     this.flash = Math.max(0, this.flash - dt * 4);
     if (this.weather === 'storm' && Math.random() < dt * 0.14) this.flash = 1;
-    const sky = new THREE.Color(w.sky);
-    this.scene.background.lerp(sky, k);
+    this.scene.background.lerp(new THREE.Color(w.low), k);
+    this.skyLow.value.copy(this.scene.background);
+    this.skyTop.value.lerp(new THREE.Color(w.sky), k);
+    this.clouds.forEach((c, i) => { c.position.x = c.userData.x + Math.sin(this.time * 0.05 + i) * 1.4; });
     this.scene.fog.color.copy(this.scene.background);
     this.scene.fog.density += (w.fog - this.scene.fog.density) * k;
     this.sun.color.lerp(new THREE.Color(w.sun), k);
@@ -436,7 +494,6 @@ export class World {
     this.rim.intensity = this.power * 0.55;
     this.fill.intensity += (w.fill - this.fill.intensity) * k;
     this.shaftPower.value = Math.max(0, (this.power - 1.5) / 2.7);
-    this.lamp.intensity = 5 + Math.sin(this.time * 7) * 0.4;
 
     this.rain.material.opacity += (w.rain * 0.5 - this.rain.material.opacity) * k;
     this.rain.visible = this.rain.material.opacity > 0.01;

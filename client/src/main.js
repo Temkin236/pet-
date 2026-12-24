@@ -1,4 +1,4 @@
-import { CARE, levelOf, moodOf, eventAt, refusal, simulate, stageOf, turnFor, xpForLevel } from '../../shared/rules.js';
+import { CARE, eventAt, levelOf, moodOf, nextGrowth, refusal, simulate, stageOf, turnFor } from '../../shared/rules.js';
 import { api, hasSession } from './api.js';
 import { Creature } from './creature.js';
 import { playChallenge } from './minigames.js';
@@ -43,6 +43,10 @@ const ERRORS = {
   'already-in-team': 'You are already in a team.',
   'pet-already-claimed': 'A teammate just claimed a pet for you all.',
   invalid: 'Use letters, numbers, spaces, hyphens, dots and apostrophes.',
+  'no-github-user': 'GitHub has no user with that name.',
+  'github-taken': 'Another player already linked that GitHub account.',
+  'github-down': 'GitHub isn’t answering right now. Try again in a minute.',
+  'waking-up': 'Your pet’s home is waking up. Try again in a few seconds.',
   'slow-down': 'Too many tries. Wait a minute and try again.',
   forbidden: 'Only a warden can do that.',
   'not-signed-in': 'You have been signed out. Please sign in again.',
@@ -93,14 +97,15 @@ function live() {
 }
 
 world.tickers.add((dt, time) => {
-  world.lookY = view === 'play' && !state.playing ? 0.72 : innerWidth < 720 && view !== 'play' ? 0.3 : 1.12;
-  world.covered = innerWidth >= 900 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
+  world.lookY = view === 'play' && !state.playing ? 0.72 : innerWidth < 760 && view !== 'play' ? 0.1 : 1.12;
+  world.covered = innerWidth >= 1000 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
   if (!creature) return;
   if (!state.playing) {
     const k = 1 - Math.exp(-dt * 5);
     const { root, rig } = creature;
     const wide = innerWidth > 900;
-    const aside = view === 'welcome' || view === 'claim' ? (wide ? 1.15 : 0) : 0;
+    const aside = ['welcome', 'join', 'claim'].includes(view) && wide ? 1.3 : 0;
+    world.home.position.x = root.position.x;
     root.position.x += (aside - root.position.x) * k;
     root.rotation.y += (Math.atan2(Math.sin(-aside * 0.2 - root.rotation.y), Math.cos(-aside * 0.2 - root.rotation.y))) * k;
     rig.rotation.z += -rig.rotation.z * k;
@@ -125,26 +130,30 @@ function setView(next) {
   view = next;
   for (const id of ['welcome', 'join', 'claim', 'play']) $(`#${id}`).hidden = id !== next;
   $('#top').hidden = next === 'welcome';
+  $('#pet-card').hidden = !['play', 'gone'].includes(next);
+  $('#today').hidden = next !== 'play';
   if (next === 'welcome' || next === 'join') $('#panel').hidden = true;
 }
 
+const svg = (icon) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${icon}`);
+  node.append(use);
+  return node;
+};
+const make = (tag, className, ...children) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children);
+  return node;
+};
+
 const dock = Object.entries(ACTIONS).map(([action, { verb, need }]) => {
-  const b = document.createElement('button');
-  const top = document.createElement('span');
-  top.className = 'verb';
-  const name = document.createElement('span');
-  name.textContent = verb;
-  const value = document.createElement('span');
-  value.className = 'value';
-  top.append(name, value);
-  const bar = document.createElement('span');
-  bar.className = 'bar';
-  const fill = document.createElement('i');
-  bar.append(fill);
-  const label = document.createElement('span');
-  label.className = 'need';
-  label.textContent = need;
-  b.append(top, bar, label);
+  const value = make('b');
+  const fill = make('i');
+  const b = make('button', '', make('span', `chip ${action}`, svg(action)), make('span', 'verb', verb),
+    make('span', 'need', `${need} `, value), make('span', 'track', fill));
   b.addEventListener('click', guard(() => care(action)));
   $('#dock').append(b);
   return { action, b, value, fill };
@@ -179,21 +188,21 @@ function turnLine(team, turn) {
 }
 
 function render() {
+  if (state.hatching) return;
   const team = live();
   if (!state.me) {
     setView('welcome');
     showCreature('welcome', 'fox');
-    creature.setStage('grown');
+    creature.setStage('young');
     creature.mood = 'happy';
     return;
   }
   $('#admin-tab').hidden = state.me.role !== 'admin';
   if (!team) {
     setView('join');
-    $('#pet-name').textContent = '';
-    $('#pet-line').textContent = '';
-    $('#xp').hidden = true;
-    showCreature(null);
+    showCreature('join', 'panda');
+    creature.setStage('baby');
+    creature.mood = 'happy';
     world.setWeather('clear');
     world.marker.visible = false;
     return;
@@ -203,11 +212,6 @@ function render() {
   if (!pet || pet.diedAt) {
     if (state.claiming || !pet) {
       setView('claim');
-      $('#claim-title').textContent = 'Claim your pet';
-      $('#claim-text').textContent = 'It belongs to the whole team from the moment you name it. Its needs start falling right away.';
-      $('#pet-name').textContent = team.name;
-      $('#pet-line').textContent = '';
-      $('#xp').hidden = true;
       showCreature(`claim-${state.species}`, state.species);
       creature.setStage('baby');
       creature.mood = 'happy';
@@ -218,7 +222,7 @@ function render() {
       $('#pet-name').textContent = pet.name;
       const why = { fullness: 'It went hungry', clean: 'It was left dirty and fell ill', joy: 'It was left alone too long', energy: 'It never got to rest' }[pet.cause];
       $('#pet-line').textContent = `${why}. It reached level ${levelOf(pet.xp)}.`;
-      $('#xp').hidden = true;
+      $('#growth').hidden = true;
       showCreature(null);
       world.marker.visible = true;
       world.setWeather('gone');
@@ -234,7 +238,7 @@ function render() {
   const level = levelOf(pet.xp);
   const mood = moodOf(pet);
   showCreature(pet.id, pet.species);
-  creature.setStage(stageOf(level));
+  creature.setStage(stageOf(pet.teamStreak));
   creature.mood = mood;
   if (!state.playing) creature.asleep = false;
   creature.fur.uMud.value = Math.max(0, (62 - pet.needs.clean) / 80);
@@ -248,11 +252,9 @@ function render() {
 
   $('#pet-name').textContent = pet.name;
   const moodText = { happy: 'happy', calm: 'content', hungry: 'hungry', dirty: 'filthy', sad: 'lonely', sleepy: 'exhausted', sick: 'sick' }[mood];
-  $('#pet-line').textContent = `Level ${level}, ${moodText}, ${age(now() - pet.bornAt)}${pet.streak > 1 ? `, streak of ${pet.streak}` : ''}`;
-  const [from, to] = [xpForLevel(level), xpForLevel(level + 1)];
-  $('#xp').hidden = false;
-  $('#xp').setAttribute('aria-label', `${pet.xp - from} of ${to - from} points to level ${level + 1}`);
-  $('#xp i').style.transform = `scaleX(${(pet.xp - from) / (to - from)})`;
+  $('#pet-line').textContent = `Level ${level}, ${moodText}, ${age(now() - pet.bornAt)}`;
+  $('#growth').hidden = false;
+  drawStreaks(team);
 
   const turn = turnFor(team, state.me.id, now());
   $('#turn-line').textContent = turnLine(team, turn);
@@ -267,6 +269,35 @@ function render() {
     b.disabled = !turn.can || Boolean(no) || state.playing;
     b.title = turn.can && no ? ERRORS[no] : '';
   }
+}
+
+const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+let streaksKey = '';
+function drawStreaks({ members, pet }) {
+  const key = JSON.stringify([members, pet.teamStreak, pet.name]);
+  if (key === streaksKey) return;
+  streaksKey = key;
+  const next = nextGrowth(pet.teamStreak);
+  const unlinked = members.filter((m) => !m.github);
+  const broken = members.filter((m) => m.github && !m.streak);
+  $('#team-streak').textContent = `Team streak: ${days(pet.teamStreak)}`;
+  $('#growth-text').textContent = unlinked.length ? `Waiting for ${unlinked.map((m) => m.name).join(', ')} to link GitHub`
+    : broken.length ? `${broken.map((m) => m.name).join(', ')} broke the chain. ${pet.name} is lonely.`
+      : next ? `${days(next[1] - pet.teamStreak)} more until it’s ${next[0] === 'young' ? 'bigger' : 'fully grown'}` : 'Fully grown. Don’t break the chain!';
+  $('#growth-bar i').style.transform = `scaleX(${next ? pet.teamStreak / next[1] : 1})`;
+
+  $('#streaks').replaceChildren(...members.map((m) => {
+    const note = !m.github ? 'GitHub not linked yet' : m.today ? 'Committed today' : m.streak ? 'Commit today to keep it' : 'Commit to start a new streak';
+    const li = make('li', '', make('span', '', m.name), make('span', m.streak ? 'count' : 'count cold', svg('flame'), String(m.streak ?? 0)), make('small', '', note));
+    if (m.week) {
+      const week = make('span', 'week', ...m.week.map((on) => make('i', on ? 'on' : '')));
+      week.setAttribute('role', 'img');
+      week.setAttribute('aria-label', `${m.week.filter(Boolean).length} of the last 7 days`);
+      li.append(week);
+    }
+    return li;
+  }));
+  $('#github-form').hidden = Boolean(members.find((m) => m.id === state.me.id)?.github);
 }
 
 let rosterKey = '';
@@ -293,7 +324,7 @@ async function care(action) {
   try {
     const reply = await api('POST', '/care/start', { action });
     accept(reply);
-    $('#play').hidden = $('#top').hidden = $('#panel').hidden = true;
+    for (const id of ['play', 'top', 'panel', 'pet-card', 'today']) $(`#${id}`).hidden = true;
     $('#game').hidden = false;
     $('#game-hint').textContent = ACTIONS[action].hint;
     $('#game-tally').textContent = '';
@@ -311,7 +342,7 @@ async function care(action) {
     world.steady = false;
     if (creature) creature.asleep = false;
     $('#game').hidden = true;
-    $('#play').hidden = view !== 'play';
+    for (const id of ['play', 'pet-card', 'today']) $(`#${id}`).hidden = view !== 'play';
     $('#top').hidden = view === 'welcome';
     render();
   }
@@ -332,7 +363,7 @@ function celebrate({ action, score, gain, xp, leveled, level, streak, repeated, 
   if (leveled) {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, { delay: i * 0.12, length: 0.35, type: 'triangle' }));
     world.burst(at, 0xa4cf5d, 90, { speed: 3.4 });
-    toast(`Level ${level}! It is growing, and its needs fall faster now.`);
+    toast(`Level ${level}! Care pays more, but its needs fall faster now.`);
     return;
   }
   toast(`${percent}%. +${gain} ${need}, +${xp} points${repeated ? '. Same care twice in a row counts half' : streak > 1 ? `. Team streak: ${streak}` : ''}.`);
@@ -340,10 +371,25 @@ function celebrate({ action, score, gain, xp, leveled, level, streak, repeated, 
 
 // ---- keeping in step with the server ---------------------------------------------------
 
+/** Everyone on the team watches the egg break, whoever claimed it. */
+async function hatch() {
+  state.hatching = true;
+  $('#claim').hidden = $('#again').hidden = true;
+  world.marker.visible = false;
+  world.setWeather('clear');
+  showCreature(null);
+  thud();
+  await world.hatch();
+  chirp();
+  state.hatching = false;
+  render();
+}
+
 function accept({ now: serverNow, team }) {
   const before = state.team;
   state.offset = serverNow - Date.now();
   state.team = team;
+  if (before && team?.pet && !team.pet.diedAt && team.pet.id !== before.pet?.id && !state.hatching) hatch();
   const entry = team?.log[0];
   if (before && entry && entry.id !== before.log[0]?.id && entry.who !== state.me.name) announce(entry);
   render();
@@ -357,6 +403,7 @@ function announce(e) {
     left: () => `${e.who} left the team.`,
     abandoned: () => `${e.who} walked away mid-turn. The streak is broken.`,
     claimed: () => `${e.who} claimed ${e.pet} for the team.`,
+    grew: () => `${e.pet} is ${{ baby: 'little again: the team streak broke', young: 'growing up', grown: 'fully grown' }[e.stage]}.`,
     revived: () => `A warden brought ${e.pet} back.`,
   }[e.kind]?.();
   if (!text || state.playing) return;
@@ -454,7 +501,13 @@ onSubmit('#join-form', async (data) => {
 onSubmit('#claim-form', async (data) => {
   accept(await api('POST', '/pet', { ...data, species: state.species }));
 });
+onSubmit('#github-form', async ({ login }) => {
+  accept(await api('POST', '/github', { login }));
+  const { streak } = state.team.members.find((m) => m.id === state.me.id);
+  toast(streak ? `Linked. You bring a ${streak}-day streak.` : 'Linked. Commit today to start your streak.');
+});
 
+if (innerWidth > 760) $('#today').open = true;
 const drawSound = () => {
   $('#sound').textContent = sound.on ? 'Sound on' : 'Sound off';
   $('#sound').setAttribute('aria-pressed', String(sound.on));
