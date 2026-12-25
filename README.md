@@ -1,14 +1,42 @@
+<div align="center">
+
+<img src="client/public/icon.svg" width="96" alt="">
+
 # Streakling
 
-A 3D pet that a team adopts together. It grows while everyone keeps their GitHub streak, and it only survives if teammates take turns caring for it.
+**A 3D pet your team adopts together. It grows while everyone keeps their GitHub streak, and it only survives if you take turns caring for it.**
 
-**Play it live: [streakling-opal.vercel.app](https://streakling-opal.vercel.app)**
+[![CI](https://github.com/Temkin236/pet-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Temkin236/pet-/actions/workflows/ci.yml)
+[![Play live](https://img.shields.io/badge/play-live-7f5bd0)](https://streakling-opal.vercel.app)
+![three.js](https://img.shields.io/badge/three.js-3D-3b2a6b)
+![Node 22+](https://img.shields.io/badge/node-22%2B-5fa04e)
+![Redis](https://img.shields.io/badge/redis-cache-d9263a)
+
+### [Play it live at streakling-opal.vercel.app](https://streakling-opal.vercel.app)
 
 [![A fox in a flower crown sits in its nest. Behind it, purple blocks show the team's GitHub activity.](docs/screenshot-pet.jpg)](https://streakling-opal.vercel.app)
 
-![The welcome page](docs/screenshot-welcome.jpg)
+</div>
 
-Built by [Temkin236](https://github.com/Temkin236).
+## A look around
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshot-welcome.jpg" alt="The welcome page, with a fox in its nest beside the Let's start button"><br><b>Welcome.</b> Sign in, start a team and hatch an egg.</td>
+    <td width="50%"><img src="docs/screenshot-game.jpg" alt="The feeding game: the fox leans to catch a falling berry, 6 of 10 caught"><br><b>Care games.</b> Feeding means catching berries and dodging thorns.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshot-github.jpg" alt="The GitHub panel, with each teammate's streak and contribution calendar"><br><b>GitHub.</b> Everyone's streak, best run and last 16 weeks.</td>
+    <td width="50%"><img src="docs/screenshot-rankings.jpg" alt="The Rankings panel, showing a Redis cache hit above the list of teams"><br><b>Rankings.</b> Served from Redis, with hits and misses on show.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshot-phone.jpg" width="280" alt="The same pet on a phone screen"><br>
+  <b>On a phone.</b> The same garden, one thumb away.
+</p>
+
+<sub>The teams and streaks in these screenshots are sample data.</sub>
 
 ## How it plays
 
@@ -49,3 +77,7 @@ npm test       # uses Redis database 9
 **Sign in with GitHub** appears once `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set. Register an OAuth app whose callback is `<APP_ORIGIN>/api/auth/github/callback`. It uses the code flow with PKCE, asks for no scopes, and does not keep GitHub's token. The built-in OpenID Connect login stays available.
 
 Linking a GitHub username does not prove that the player owns it, but each username can be linked only once. A player who puts their code in that account's bio gets it marked as verified, and takes it back from anyone who linked it first.
+
+## Author
+
+Built by [Temkin236](https://github.com/Temkin236).
