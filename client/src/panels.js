@@ -11,6 +11,11 @@ export function avatar(m) {
   if (!m.github) return el('span', { className: 'avatar', textContent: [...m.name][0].toUpperCase() });
   return el('img', { className: `avatar ${m.today ? 'lit' : ''}`, src: `https://github.com/${encodeURIComponent(m.github)}.png?size=80`, alt: '', loading: 'lazy' });
 }
+/** Opens Telegram's own chat picker with a link that fills in the invite code. */
+export const inviteLink = (team) => `https://t.me/share/url?${new URLSearchParams({
+  url: `${location.origin}/?join=${team.invite}`,
+  text: `Join ${team.name} on Streakling and help me keep our pet alive!`,
+})}`;
 const button = (text, onclick) => el('button', { textContent: text, onclick });
 const ago = (ms) => {
   const m = Math.floor(ms / 60_000);
@@ -123,6 +128,7 @@ function team(ctx) {
       await navigator.clipboard.writeText(t.invite);
       toast('Invite code copied.');
     }))),
+    el('a', { className: 'telegram', href: inviteLink(t), target: '_blank', rel: 'noopener noreferrer', textContent: 'Invite on Telegram' }),
     el('h3', { textContent: 'Turn order' }),
     el('ul', {}, ...t.members.map((m) => el('li', { textContent: m.name }, el('small', {
       textContent: [m.id === t.turn.current && 'Next to care', m.id === t.turn.last && 'Went last', state.online.includes(m.id) ? 'Here now' : 'Away'].filter(Boolean).join(', '),
@@ -150,8 +156,8 @@ async function board(ctx) {
       el('span', { textContent: `Refreshes in ${cache.ttl} s` }),
       el('span', { textContent: `${cache.hits} hits, ${cache.misses} misses` })),
     button('Check again', ctx.guard(() => board(ctx))),
-    el('ul', {}, ...rows.map((r, i) => el('li', { textContent: `${i + 1}. ${r.pet}` }, el('small', {
-      textContent: `${r.teamStreak}-day team streak, level ${r.level} ${SPECIES[r.species]}, ${MOOD[r.mood]}. ${r.team}, ${r.members} ${r.members === 1 ? 'person' : 'people'}, ${span(r.age)}`,
+    el('ol', { className: 'league' }, ...rows.map((r, i) => el('li', { className: ctx.state.team?.name === r.team && ctx.state.team.pet?.name === r.pet ? 'mine' : '' }, el('b', { textContent: i + 1 }), el('strong', { textContent: r.pet }), el('span', { textContent: `${r.teamStreak} days` }), el('small', {
+      textContent: `Level ${r.level} ${SPECIES[r.species]}, ${MOOD[r.mood]}. ${r.team}, ${r.members} ${r.members === 1 ? 'person' : 'people'}, ${span(r.age)}`,
     })))),
     ...(rows.length ? [] : [el('p', { className: 'note', textContent: 'No pets yet. Yours could be first.' })]),
   );

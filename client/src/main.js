@@ -1,9 +1,10 @@
-import { CARE, eventAt, levelOf, moodOf, nextGrowth, refusal, simulate, stageOf, turnFor } from '../../shared/rules.js';
+import { CARE, eventAt, levelOf, moodOf, nextGrowth, refusal, simulate, stageOf, turnFor, xpForLevel } from '../../shared/rules.js';
 import { api, hasSession } from './api.js';
 import { Creature } from './creature.js';
 import { StreakGarden } from './garden.js';
 import { playChallenge } from './minigames.js';
-import { avatar, openPanel, refreshPanel } from './panels.js';
+import { questsFor } from './quests.js';
+import { avatar, inviteLink, openPanel, refreshPanel } from './panels.js';
 import { chirp, sound, thud, tone } from './sound.js';
 import { World } from './world.js';
 
@@ -21,6 +22,16 @@ const ACTIONS = {
   play: { verb: 'Play', need: 'Joy', hint: 'Watch the toadstools light up and remember the tune.' },
   rest: { verb: 'Rest', need: 'Energy', hint: 'Rock it to sleep: tap or press space as each ring meets the glowing circle.' },
   heal: { verb: 'Heal', need: 'Health', hint: 'Steady its heartbeat: tap or press space as each ring meets the glowing circle.' },
+};
+// What the pet says above the buttons. It moves on to the next line every so often.
+const SAYS = {
+  happy: ['Best team ever!', 'I feel amazing today!', 'Look how fluffy I am!'],
+  calm: ['Hi there! What’s next?', 'I’m doing fine. Play with me?', 'Don’t break the chain!'],
+  hungry: ['My tummy is rumbling!', 'Is that a berry? Please?'],
+  dirty: ['Ew, I’m all sticky.', 'Bath time? Bath time!'],
+  sad: ['I missed you!', 'Will you play with me?'],
+  sleepy: ['So… sleepy…', 'Five more minutes…'],
+  sick: ['I don’t feel so good.', 'Can someone make me better?'],
 };
 const EVENT_TEXT = {
   storm: 'Thunderstorm! Joy is falling three times as fast.',
@@ -100,7 +111,7 @@ function live() {
 }
 
 world.tickers.add((dt, time) => {
-  world.lookY = view === 'play' && !state.playing ? 0.72 : innerWidth < 760 && view !== 'play' ? 0.1 : 1.12;
+  world.lookY = view === 'play' && !state.playing ? (innerWidth > 760 ? 0.72 : innerHeight < 720 ? 1.55 : 1.25) : innerWidth < 760 && view !== 'play' ? 0.1 : 1.12;
   world.covered = innerWidth >= 1000 && !$('#panel').hidden ? $('#panel').offsetWidth : 0;
   if (!creature) return;
   world.home.visible = !state.playing; // clear the floor for the games
@@ -153,7 +164,7 @@ function setView(next) {
   for (const id of ['welcome', 'join', 'claim', 'play']) $(`#${id}`).hidden = id !== next;
   $('#top').hidden = next === 'welcome';
   $('#pet-card').hidden = !['play', 'gone'].includes(next);
-  $('#today').hidden = next !== 'play';
+  $('#today').hidden = $('#quests').hidden = next !== 'play';
   if (next === 'welcome' || next === 'join') $('#panel').hidden = true;
 }
 
@@ -231,6 +242,7 @@ function render() {
   $('#admin-tab').hidden = state.me.role !== 'admin';
   if (!team) {
     setView('join');
+    offerInvite();
     showCreature('join', 'panda');
     creature.setStage('baby');
     creature.mood = 'happy';
@@ -266,6 +278,7 @@ function render() {
   $('#again').hidden = true;
   setView('play');
 
+  localStorage.removeItem('invite');
   const level = levelOf(pet.xp);
   const mood = moodOf(pet);
   showCreature(pet.id, pet.species);
@@ -286,7 +299,16 @@ function render() {
   const moodText = { happy: 'happy', calm: 'content', hungry: 'hungry', dirty: 'filthy', sad: 'lonely', sleepy: 'exhausted', sick: 'sick' }[mood];
   $('#pet-line').textContent = `Level ${level}, ${moodText}, ${age(now() - pet.bornAt)}`;
   $('#growth').hidden = false;
+  const floor = xpForLevel(level);
+  const span = xpForLevel(level + 1) - floor;
+  $('#level').textContent = level;
+  $('#level').title = `Level ${level}`;
+  $('#xp-bar i').style.transform = `scaleX(${Math.max(0.04, (pet.xp - floor) / span)})`;
+  $('#xp-text').textContent = `${Math.round(pet.xp - floor)}/${span} XP`;
+  const says = SAYS[mood];
+  $('#say').textContent = says[Math.floor(now() / 14_000) % says.length];
   drawStreaks(team);
+  drawQuests(team);
   garden.show(team.members, now());
   const left = Math.ceil((86_400_000 - (now() % 86_400_000)) / 60_000);
   const waiting = team.members.filter((m) => m.github && !m.today).length;
@@ -295,6 +317,7 @@ function render() {
   const turn = turnFor(team, state.me.id, now());
   $('#turn-line').textContent = turnLine(team, turn);
   drawRoster(team);
+  let wanted = null;
   for (const { action, b, value, fill } of dock) {
     const need = CARE[action].need;
     const v = need === 'health' ? pet.health : pet.needs[need];
@@ -304,10 +327,18 @@ function render() {
     const no = refusal(pet, action);
     b.disabled = !turn.can || Boolean(no) || state.playing;
     b.title = turn.can && no ? ERRORS[no] : '';
+    if (!b.disabled && v < 90 && (!wanted || v < wanted.v)) wanted = { b, v };
   }
+  wanted?.b.classList.add('wanted'); // the need to look after first
 }
 
 const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+const PATH = [
+  { need: 0, icon: 'egg', name: 'Baby' },
+  { need: 3, icon: 'paw', name: '3 days' },
+  { need: 7, icon: 'flower', name: '7 days' },
+  { need: 30, icon: 'crown', name: '30 days' },
+];
 let streaksKey = '';
 function drawStreaks({ members, pet }) {
   const key = JSON.stringify([members, pet.teamStreak, pet.name]);
@@ -316,14 +347,23 @@ function drawStreaks({ members, pet }) {
   const next = nextGrowth(pet.teamStreak);
   const unlinked = members.filter((m) => !m.github);
   const broken = members.filter((m) => m.github && !m.streak);
-  $('#team-streak').textContent = `Team streak: ${days(pet.teamStreak)}`;
+  $('#team-streak').replaceChildren(make('em', '', 'Team streak: '), days(pet.teamStreak));
   $('#growth-text').textContent = unlinked.length ? `Waiting for ${unlinked.map((m) => m.name).join(', ')} to link GitHub`
     : broken.length ? `${broken.map((m) => m.name).join(', ')} broke the chain. ${pet.name} is lonely.`
       : next ? `${days(next[1] - pet.teamStreak)} more until it’s ${next[0] === 'young' ? 'bigger' : 'fully grown'}` : pet.teamStreak < 30 ? `Fully grown. ${days(30 - pet.teamStreak)} more for a golden crown` : 'Crowned in gold. Don’t break the chain!';
-  // The three milestones sit evenly on the track, so each stretch fills on its own scale.
   const at = pet.teamStreak;
-  $('#growth-bar i').style.transform = `scaleX(${at >= 7 ? 1 : at >= 3 ? 0.5 + (at - 3) / 8 : at / 6})`;
-  [0, 3, 7].forEach((need, i) => $('#milestones').children[i].classList.toggle('reached', at >= need));
+  const goal = PATH.findIndex(({ need }) => at < need);
+  $('#path').replaceChildren(...PATH.map(({ need, icon, name }, i) => {
+    const li = make('li', at >= need ? 'reached' : i === goal ? 'goal' : '', make('span', 'node', svg(at >= need && i ? 'check' : icon)), make('small', '', name));
+    if (i === goal) {
+      const from = PATH[i - 1].need;
+      li.style.setProperty('--done', `${Math.round(((at - from) / (need - from)) * 100)}%`);
+      li.prepend(make('b', 'next', 'Next'));
+    }
+    return li;
+  }));
+  $('#invite').hidden = members.length > 1;
+  $('#invite').href = inviteLink(state.team);
 
   $('#streaks').replaceChildren(...members.map((m) => {
     const note = !m.github ? 'GitHub not linked yet' : m.today ? 'Committed today' : m.streak ? 'Commit today to keep it' : 'Commit to start a new streak';
@@ -337,6 +377,27 @@ function drawStreaks({ members, pet }) {
     return li;
   }));
   $('#github-form').hidden = Boolean(members.find((m) => m.id === state.me.id)?.github);
+}
+
+let questKey = '';
+function drawQuests(team) {
+  const { quests, justFinished } = questsFor(team, state.me, now());
+  const key = JSON.stringify(quests);
+  if (key !== questKey) {
+    questKey = key;
+    const done = quests.filter((q) => q.have >= q.goal).length;
+    $('#quest-count').textContent = `${done}/${quests.length}`;
+    $('#quest-count').classList.toggle('all', done === quests.length);
+    $('#quest-list').replaceChildren(...quests.map((q) => {
+      const fill = make('i');
+      fill.style.transform = `scaleX(${q.have / q.goal})`;
+      return make('li', q.have >= q.goal ? 'done' : '', make('span', `badge ${q.icon}`, svg(q.have >= q.goal ? 'check' : q.icon)), make('span', 'what', q.text), make('span', 'track', fill), make('small', '', `${q.have}/${q.goal}`));
+    }));
+  }
+  if (justFinished) {
+    toast('All daily quests done. Your pet is proud of you!');
+    confetti(70);
+  }
 }
 
 let rosterKey = '';
@@ -360,10 +421,12 @@ async function care(action) {
   if (state.playing) return;
   state.playing = true;
   render();
+  let outcome;
   try {
     const reply = await api('POST', '/care/start', { action });
     accept(reply);
-    for (const id of ['play', 'top', 'panel', 'pet-card', 'today']) $(`#${id}`).hidden = true;
+    $('#panel').hidden = true;
+    document.body.classList.add('focused');
     $('#game').hidden = false;
     $('#game-hint').textContent = ACTIONS[action].hint;
     $('#game-tally').textContent = '';
@@ -375,38 +438,72 @@ async function care(action) {
     });
     const { result, ...rest } = await api('POST', '/care/finish', { id: reply.challenge.id, ...input });
     accept(rest);
-    celebrate(result);
+    outcome = result;
   } finally {
     state.playing = false;
     world.steady = false;
     if (creature) creature.asleep = false;
     $('#game').hidden = true;
-    for (const id of ['play', 'pet-card', 'today']) $(`#${id}`).hidden = view !== 'play';
-    $('#top').hidden = view === 'welcome';
+    if (!outcome) document.body.classList.remove('focused');
     render();
   }
+  celebrate(outcome);
 }
 
+const COLORS = ['#58b80a', '#ff9f1c', '#e0457b', '#7f5bd0', '#1c93e8', '#ffd21f'];
+function confetti(count) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pieces = Array.from({ length: count }, (_, i) => {
+    const piece = make('i');
+    const set = (name, value) => piece.style.setProperty(name, value);
+    set('left', `${Math.random() * 100}%`);
+    set('background', COLORS[i % COLORS.length]);
+    set('--drift', `${Math.random() * 160 - 80}px`);
+    set('--spin', `${Math.random() * 1400 - 700}deg`);
+    set('animation-delay', `${Math.random() * 0.5}s`);
+    set('animation-duration', `${2 + Math.random() * 1.6}s`);
+    piece.addEventListener('animationend', () => piece.remove());
+    return piece;
+  });
+  $('#confetti').append(...pieces);
+}
+
+let shownAt = 0;
+const stat = (kind, name, icon, text) => make('li', kind, make('small', '', name), make('b', '', svg(icon), text));
+
+/** The end-of-turn screen: what the turn earned, before play carries on. */
 function celebrate({ action, score, gain, xp, leveled, level, streak, repeated, botched }) {
-  const need = ACTIONS[action].need.toLowerCase();
+  const { need } = ACTIONS[action];
   const percent = Math.round(score * 100);
+  $('#result-title').textContent = botched ? 'Oh no, that tickled!' : leveled ? `Level ${level}!` : percent >= 95 ? 'Perfect!' : percent >= 70 ? 'Great job!' : 'Nice try!';
+  $('#result-text').textContent = botched ? 'Your pet got upset. Take it slower next time.'
+    : leveled ? 'Care pays more now, but its needs fall faster.'
+      : repeated ? 'The same care twice in a row counts half. Mix it up!'
+        : streak > 1 ? `Your team did well ${streak} turns in a row.` : 'Your pet feels better already.';
+  $('#result-stats').replaceChildren(
+    stat('points', 'Points', 'bolt', `+${xp}`),
+    stat('score', 'Score', 'target', `${percent}%`),
+    stat(action, need, action, `+${gain}`),
+  );
+  $('#result').hidden = false;
+  shownAt = performance.now();
+  $('#result-done').focus({ preventScroll: true });
   if (botched) {
     thud();
-    toast(`${percent}%. That upset your pet. Hardly any ${need} gained.`);
     return;
   }
-  const at = creature.root.position.clone().setY(1.3);
-  world.burst(at, 0xffd27a, 30 + Math.round(percent / 2), { speed: 2.4 });
-  creature.jump(0.6 + score * 0.5);
-  chirp();
-  if (leveled) {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, { delay: i * 0.12, length: 0.35, type: 'triangle' }));
-    world.burst(at, 0xa4cf5d, 90, { speed: 3.4 });
-    toast(`Level ${level}! Care pays more, but its needs fall faster now.`);
-    return;
+  if (creature) {
+    world.burst(creature.root.position.clone().setY(1.3), 0xffd27a, 30 + Math.round(percent / 2), { speed: 2.4 });
+    creature.jump(0.6 + score * 0.5);
   }
-  toast(`${percent}%. +${gain} ${need}, +${xp} points${repeated ? '. Same care twice in a row counts half' : streak > 1 ? `. Team streak: ${streak}` : ''}.`);
+  (leveled ? [523, 659, 784, 1047, 1319] : [659, 784, 1047]).forEach((f, i) => tone(f, { delay: i * 0.11, length: 0.35, type: 'triangle' }));
+  if (percent >= 70 || leveled) confetti(leveled ? 140 : 80);
 }
+$('#result-done').addEventListener('click', () => {
+  if (performance.now() - shownAt < 600) return; // a last tap from the game, not an answer
+  $('#result').hidden = true;
+  document.body.classList.remove('focused');
+});
 
 // ---- keeping in step with the server ---------------------------------------------------
 
@@ -547,9 +644,26 @@ onSubmit('#github-form', async ({ login }) => {
   toast(streak ? `Linked. You bring a ${streak}-day streak.` : 'Linked. Commit today to start your streak.');
 });
 
-if (innerWidth > 760) $('#today').open = true;
+// An invite link carries its code through sign-in, then fills in the form.
+function offerInvite() {
+  const code = localStorage.getItem('invite');
+  if (!code || $('#join').classList.contains('invited')) return;
+  $('#join').classList.add('invited');
+  $('#join-title').textContent = 'You’re invited!';
+  $('#join-text').textContent = 'Your friends saved you a place. Join them and look after the pet together.';
+  $('#join-form').elements.invite.value = code;
+  $('#join-form').querySelector('button').className = 'primary';
+  $('#create-form').querySelector('button').className = 'soft';
+}
+
+$('#today').open = innerWidth > 760;
+$('#quests').open = innerWidth > 760 && innerHeight > 780;
+if (innerWidth <= 760) {
+  // Phones have room for one open card at a time.
+  for (const [a, b] of [['#today', '#quests'], ['#quests', '#today']]) $(a).addEventListener('toggle', () => { if ($(a).open) $(b).open = false; });
+}
 const drawSound = () => {
-  $('#sound').textContent = sound.on ? 'Sound on' : 'Sound off';
+  $('#sound span').textContent = sound.on ? 'Sound on' : 'Sound off';
   $('#sound').setAttribute('aria-pressed', String(sound.on));
 };
 $('#sound').addEventListener('click', () => {
@@ -565,10 +679,11 @@ $('#logout').addEventListener('click', guard(async () => {
 
 setInterval(() => { if (state.team) render(); }, 500);
 
-if (new URLSearchParams(location.search).get('login') === 'failed') {
-  $('#login-error').hidden = false;
-  history.replaceState(null, '', '/');
-}
+const query = new URLSearchParams(location.search);
+if (query.get('login') === 'failed') $('#login-error').hidden = false;
+const invited = query.get('join')?.toUpperCase();
+if (/^[A-Z0-9]{8}$/.test(invited ?? '')) localStorage.setItem('invite', invited);
+if (location.search) history.replaceState(null, '', '/');
 // Asking early also wakes a sleeping server while the visitor is still reading.
 api('GET', '/auth/methods').then(({ github }) => {
   state.githubLogin = github;

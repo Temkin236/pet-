@@ -50,7 +50,7 @@ const adapterFor = (redis) => class RedisAdapter {
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const page = (uid, { error = '', username = '' } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in to Streakling</title>
-<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/oidc/style.css"></head><body>
+<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/oidc/style.css?v=2"></head><body>
 <form method="post" action="/oidc/interaction/${escape(uid)}">
 <img src="/icon.svg" alt="" width="84" height="84"><h1>Welcome to Streakling</h1>
 <p>Sign in, or pick a username and password to create an account.</p>
@@ -61,12 +61,16 @@ ${error && `<p class="error" role="alert">${escape(error)}</p>`}
 </form></body></html>`;
 const style = `*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;
 background:linear-gradient(#cdbcf6,#f3e9fb);color:#3b2a6b;font:17px/1.5 ui-rounded,'Nunito',system-ui,sans-serif}
-form{width:min(23rem,100%);background:#fff;padding:2rem 1.7rem;border-radius:32px;box-shadow:0 18px 50px rgb(98 68 178/.22);text-align:center}
-h1{font-size:1.65rem;margin:.6rem 0 .3rem;line-height:1.15}p{margin:0 0 1.2rem;color:#6d5f95}.error{color:#a8174a;font-weight:700}
-label{display:block;text-align:left;font-weight:700;margin-bottom:.9rem}input,button{width:100%;font:inherit;border-radius:999px;padding:.75rem 1.2rem}
-input{margin-top:.3rem;border:2px solid #d9cdf3;background:#faf7ff;color:inherit}button{border:0;background:#7f5bd0;color:#fff;font-weight:800;cursor:pointer}
-button:hover{background:#6c48bd}.second{background:#ece4fb;color:#4e3494;margin-top:.6rem}.second:hover{background:#dfd2f8}
-:focus-visible{outline:3px solid #3b2a6b;outline-offset:2px}`;
+form{width:min(24rem,100%);background:#fff;padding:2rem 1.7rem 2.200rem;border-radius:28px;border:2px solid #ddd0f7;box-shadow:0 6px 0 #ddd0f7;text-align:center}
+img{animation:hop 2.400s ease-in-out infinite}h1{font-size:1.7rem;margin:.6rem 0 .3rem;line-height:1.15}p{margin:0 0 1.2rem;color:#66578f}.error{color:#a8174a;font-weight:700}
+label{display:block;text-align:left;font-weight:700;margin-bottom:.9rem}input,button{width:100%;font:inherit;border-radius:16px;padding:.8rem 1.1rem}
+input{margin-top:.3rem;border:2px solid #ddd0f7;background:#faf7ff;color:inherit}input:focus{border-color:#7f5bd0}
+button{border:0;margin-top:.3rem;background:#3f9700;color:#fff;font-weight:800;font-size:1.17rem;cursor:pointer;box-shadow:0 5px 0 #2c6b00}
+button:hover{background:#459f05}button:active{transform:translateY(5px);box-shadow:none}
+.second{margin-top:1.05rem;background:#fff;color:#6843bb;border:2px solid #ddd0f7;box-shadow:0 4px 0 #ddd0f7}.second:hover{background:#f7f2ff}
+:focus-visible{outline:3px solid #3b2a6b;outline-offset:2px}
+@keyframes hop{0%,60%,100%{transform:none}70%{transform:translateY(-12px) rotate(-5deg)}80%{transform:none}88%{transform:translateY(-5px) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
 
 export async function startIdp(config, store) {
   const { redis } = store;

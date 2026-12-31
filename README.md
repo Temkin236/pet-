@@ -22,8 +22,8 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshot-welcome.jpg" alt="The welcome page, with a fox in its nest beside the Let's start button"><br><b>Welcome.</b> Sign in, start a team and hatch an egg.</td>
-    <td width="50%"><img src="docs/screenshot-game.jpg" alt="The feeding game: the fox leans to catch a falling berry, 6 of 10 caught"><br><b>Care games.</b> Feeding means catching berries and dodging thorns.</td>
+    <td width="50%"><img src="docs/screenshot-welcome.jpg" alt="The welcome page, with a fox in its nest beside the sign-in buttons"><br><b>Welcome.</b> Sign in, start a team and hatch an egg.</td>
+    <td width="50%"><img src="docs/screenshot-game.jpg" alt="The feeding game: a thorn falls towards the fox beside a missed berry"><br><b>Care games.</b> Feeding means catching berries and dodging thorns.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshot-github.jpg" alt="The GitHub panel, with each teammate's streak and contribution calendar"><br><b>GitHub.</b> Everyone's streak, best run and last 16 weeks.</td>
@@ -40,8 +40,9 @@
 
 ## How it plays
 
-- **Teams** of up to six share one pet through an invite code.
+- **Teams** of up to six share one pet through an invite code, or a one-tap Telegram invite that fills the code in.
 - **Turns:** the current caretaker has 45 seconds. After that a teammate can step in. Whoever went last can only cover after two minutes, at 60% effect.
+- **Daily quests:** three small goals a day: commit, look after the pet three times, and score 90% in one turn.
 - **Care:** Feed, Wash, Play, Rest and Heal are each a short 3D game. The server creates the game and scores the raw input, so the browser never reports its own score.
 - **Neglect:** needs fall all the time and weather events speed that up. A watched pet that nobody cares for dies in under half an hour. When nobody has the page open it dozes, at 1/40 of the speed.
 - **Streaks:** each player links a GitHub username. The team's streak is its shortest one: 3 days makes the pet bigger, 7 makes it fully grown, and a broken streak shrinks it. Each day a player commits, the pet gets a treat. The terraces behind the pet are the team's last 16 weeks on GitHub, and each flame is a teammate: gold once they have committed today.

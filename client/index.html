@@ -5,6 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#cdb9f4">
   <title>Streakling: a pet your team keeps alive</title>
+  <meta name="description" content="Hatch a 3D pet with your team. It grows while everyone keeps their GitHub streak.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Streakling">
+  <meta property="og:title" content="Streakling: a pet your team keeps alive">
+  <meta property="og:description" content="Hatch a 3D pet with your team. It grows while everyone keeps their GitHub streak, so don’t break the chain!">
+  <meta property="og:url" content="https://streakling-opal.vercel.app/">
+  <meta property="og:image" content="https://streakling-opal.vercel.app/preview.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A fluffy 3D fox in a nest wearing a flower crown">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/src/style.css">
   <script type="module" src="/src/main.js"></script>
@@ -17,45 +29,63 @@
     <symbol id="i-rest" viewBox="0 0 24 24"><path d="M20.5 14.300A8.8 8.8 0 1 1 9.7 3.500a7.2 7.2 0 0 0 10.8 10.800z"/></symbol>
     <symbol id="i-heal" viewBox="0 0 24 24"><path d="M12 20.500C5.5 16 3 12.7 3 9.200A4.7 4.7 0 0 1 12 7.300a4.7 4.7 0 0 1 9 1.900c0 3.5-2.5 6.8-9 11.300z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12.5 2c.6 3.5-1 5-2.6 6.9-.5-.8-.8-1.5-.9-2.500C6.5 8.6 5 11.3 5 14.200A7 7 0 0 0 12 21.500a7 7 0 0 0 7-7.300C19 9 15.3 6.5 12.5 2z"/></symbol>
+    <symbol id="i-egg" viewBox="0 0 24 24"><path d="M12 2.500c4 0 7.300 6.200 7.300 11.200a7.300 7.300 0 0 1-14.600 0C4.700 8.700 8 2.500 12 2.500z"/></symbol>
+    <symbol id="i-paw" viewBox="0 0 24 24"><ellipse cx="5" cy="11" rx="2.200" ry="2.900"/><ellipse cx="9.400" cy="6.300" rx="2.200" ry="3"/><ellipse cx="14.600" cy="6.300" rx="2.200" ry="3"/><ellipse cx="19" cy="11" rx="2.200" ry="2.900"/><path d="M12 11.500c3 0 6 3.400 6 6.100 0 2-1.500 2.900-3.100 2.900-1.200 0-1.900-.5-2.900-.5s-1.700.5-2.900.5C7.500 20.500 6 19.600 6 17.600c0-2.700 3-6.100 6-6.100z"/></symbol>
+    <symbol id="i-flower" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a4 4 0 0 1 4 4.300 4 4 0 0 1 4.900 5.700 4 4 0 0 1-2.900 6 4 4 0 0 1-6 2.300A4 4 0 0 1 6 18a4 4 0 0 1-2.900-6A4 4 0 0 1 8 6.300 4 4 0 0 1 12 2zm0 7a3.300 3.300 0 1 0 0 6.600A3.300 3.300 0 0 0 12 9z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2.500 7.200 7.300 11 12 4l4.700 7 4.800-3.800-1.900 11.300H4.400z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="m5 12.500 4.700 4.700L19 7.500"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 2 4.500 13.500H11L9.500 22 19.500 10H13z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 3.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m8 6.500-5.500 5.500L8 17.500M16 6.500l5.500 5.500-5.500 5.500"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8.500" cy="8" r="4"/><path d="M1 19.500c0-4 3.400-6 7.500-6s7.500 2 7.500 6z"/><circle cx="17" cy="9" r="3"/><path d="M18 19.500h5c0-3.500-2.500-5.500-6-5.500 1 1.200 1.300 3 1 5.500z"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><path d="M7 3h10v2h4c0 4-1.500 6.500-4.500 7-.8 1.500-1.900 2.500-3.200 2.900V18H17v3H7v-3h3.700v-3.100C9.400 14.500 8.300 13.500 7.500 12 4.500 11.500 3 9 3 5h4z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5.500 4.500v-15L7 9z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" d="M16 9c1.500 1.700 1.500 4.300 0 6M19 6.500c3 3.200 3 7.800 0 11"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" d="M10 4H5v16h5M10 12h10M16 8l4 4-4 4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6.500c0 5-3.500 8.500-8 10.500-4.500-2-8-5.500-8-10.500V5z"/></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M22 3 2 11l6 2.300L19 6l-8.500 8.700V20l3.300-3.300 4 3z"/></symbol>
   </svg>
   <canvas id="scene" aria-label="Your pet in its garden"></canvas>
 
   <header id="top" hidden>
     <a class="logo" href="/">streakling</a>
     <nav>
-      <button data-panel="github" id="github-tab">GitHub</button>
-      <button data-panel="team">Team</button>
-      <button data-panel="board">Rankings</button>
-      <button data-panel="admin" id="admin-tab" hidden>Warden</button>
-      <button id="sound" aria-pressed="true">Sound on</button>
-      <button id="logout">Sign out</button>
+      <button data-panel="github" id="github-tab"><svg aria-hidden="true"><use href="#i-code"/></svg><span>GitHub</span></button>
+      <button data-panel="team"><svg aria-hidden="true"><use href="#i-people"/></svg><span>Team</span></button>
+      <button data-panel="board"><svg aria-hidden="true"><use href="#i-cup"/></svg><span>Rankings</span></button>
+      <button data-panel="admin" id="admin-tab" hidden><svg aria-hidden="true"><use href="#i-shield"/></svg><span>Warden</span></button>
+      <button id="sound" aria-pressed="true"><svg aria-hidden="true"><use href="#i-sound"/></svg><span>Sound</span></button>
+      <button id="logout"><svg aria-hidden="true"><use href="#i-exit"/></svg><span>Sign out</span></button>
     </nav>
   </header>
 
-  <section id="pet-card" class="card" hidden>
-    <h1 id="pet-name"></h1>
-    <p id="pet-line"></p>
-    <div id="growth">
-      <div class="flame"><svg><use href="#i-flame"/></svg><strong id="team-streak"></strong><span id="growth-text"></span></div>
-      <div id="path">
-        <div class="track" id="growth-bar"><i></i></div>
-        <ol id="milestones"><li>Baby</li><li>3 days</li><li>7 days</li></ol>
-      </div>
+  <div id="hud">
+    <div id="left">
+      <section id="pet-card" class="card" hidden>
+        <h1 id="pet-name"></h1>
+        <p id="pet-line"></p>
+        <div id="growth">
+          <div class="xp"><span class="level" id="level"></span><div class="track" id="xp-bar"><i></i></div><small id="xp-text"></small></div>
+          <div class="flame"><svg aria-hidden="true"><use href="#i-flame"/></svg><strong id="team-streak"></strong><span id="growth-text"></span></div>
+          <ol id="path"></ol>
+        </div>
+      </section>
+      <details id="quests" class="card" hidden>
+        <summary>Daily quests <b id="quest-count"></b></summary>
+        <ul id="quest-list"></ul>
+      </details>
     </div>
-  </section>
-
-  <details id="today" class="card" hidden>
-    <summary>Today’s streaks</summary>
-    <p id="day-ends"></p>
-    <ul id="streaks"></ul>
-    <button id="see-garden" class="soft" data-panel="github">See everyone’s GitHub</button>
-    <form id="github-form">
-      <label>Your GitHub username <input name="login" maxlength="39" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <button class="primary">Link my streak</button>
-    </form>
-  </details>
-
-  <p id="event" role="status" hidden></p>
+    <details id="today" class="card" hidden>
+      <summary>Today’s streaks</summary>
+      <p id="day-ends"></p>
+      <ul id="streaks"></ul>
+      <a id="invite" class="telegram" target="_blank" rel="noopener noreferrer" hidden><svg aria-hidden="true"><use href="#i-plane"/></svg>Invite on Telegram</a>
+      <button id="see-garden" data-panel="github">See everyone’s GitHub</button>
+      <form id="github-form">
+        <label>Your GitHub username <input name="login" maxlength="39" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <button class="primary">Link my streak</button>
+      </form>
+    </details>
+  </div>
 
   <main>
     <section id="welcome" class="hero" hidden>
@@ -63,20 +93,20 @@
       <p>Hatch a pet with your team. It grows while everyone keeps their GitHub streak, and it only survives if you take turns caring for it.</p>
       <div class="ways">
         <a class="primary github" id="github-login" href="/api/auth/github" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Continue with GitHub</a>
-        <a class="primary" id="own-login" href="/api/auth/login">Let’s start</a>
+        <a class="primary" id="own-login" href="/api/auth/login">Get started</a>
       </div>
       <p id="login-error" class="error" hidden>That sign-in didn't finish. Please try again.</p>
     </section>
 
     <section id="join" class="hero card" hidden>
-      <h1>Who’s on your team?</h1>
-      <p>Up to six people adopt one pet together.</p>
+      <h1 id="join-title">Who’s on your team?</h1>
+      <p id="join-text">Up to six people adopt one pet together.</p>
       <form id="create-form">
         <label>Name a new team <input name="name" maxlength="28" required autocomplete="off"></label>
         <button class="primary">Start team</button>
       </form>
       <form id="join-form">
-        <label>Or enter an invite code <input name="invite" maxlength="8" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label>Join with an invite code <input name="invite" maxlength="8" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
         <button class="soft">Join team</button>
       </form>
     </section>
@@ -97,14 +127,23 @@
   </main>
 
   <section id="play" hidden>
-    <div id="turn"><ol id="roster"></ol><p id="turn-line" role="status"></p></div>
+    <p id="event" role="status" hidden></p>
+    <div id="turn"><ol id="roster"></ol><div><strong id="say"></strong><p id="turn-line" role="status"></p></div></div>
     <div id="dock"></div>
   </section>
 
   <section id="game" hidden>
-    <div class="card"><p id="game-hint"></p><p id="game-tally" aria-live="polite"></p></div>
     <div id="game-time" class="track"><i></i></div>
+    <div class="card"><p id="game-hint"></p><p id="game-tally" aria-live="polite"></p></div>
   </section>
+
+  <section id="result" role="dialog" aria-labelledby="result-title" hidden>
+    <h2 id="result-title"></h2>
+    <p id="result-text"></p>
+    <ul id="result-stats"></ul>
+    <button id="result-done" class="primary">Continue</button>
+  </section>
+  <div id="confetti" aria-hidden="true"></div>
 
   <aside id="panel" hidden aria-labelledby="panel-title">
     <header><h2 id="panel-title"></h2><button id="panel-close" class="soft">Close</button></header>
